@@ -304,6 +304,8 @@ class SquadSubscriptionTest extends TestCase
 
         $sub->refresh();
         $this->assertEquals('active', $sub->status);
+        $this->assertTrue($sub->auto_renew);
+        $this->assertEquals('AUTH_RECUR_123', $sub->squad_token_id);
         $this->assertTrue($sub->renews_at->greaterThan(now()->addMonths(2)));
 
         $this->assertDatabaseHas('payment_transactions', [
