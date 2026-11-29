@@ -6,7 +6,6 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\V1\CorporateDisclosureController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BasketController;
-use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BrokerageController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DirectoryController;
@@ -240,8 +239,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/stocks/check/{symbol}', [StockController::class, 'check']);
         Route::put('/stocks/{symbol}/status', [StockController::class, 'updateStatus']); // Scholar/Admin only (role checked in controller)
 
-        // Billing
-        Route::post('/billing/upgrade', [BillingController::class, 'upgrade']);
+        // Billing (Legacy mock upgrade retired; all paid plans go through /subscription/initialize & /webhooks/squad)
 
         // Verification
         Route::post('/email/resend', [VerificationController::class, 'resend']);

@@ -12,20 +12,24 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Drop old constraints first
-        DB::statement("ALTER TABLE stock_statuses DROP CONSTRAINT IF EXISTS stock_statuses_status_check");
-        DB::statement("ALTER TABLE ingredients DROP CONSTRAINT IF EXISTS ingredients_status_check");
-        DB::statement("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_status_check");
+        if (DB::getDriverName() === 'pgsql') {
+            // Drop old constraints first
+            DB::statement("ALTER TABLE stock_statuses DROP CONSTRAINT IF EXISTS stock_statuses_status_check");
+            DB::statement("ALTER TABLE ingredients DROP CONSTRAINT IF EXISTS ingredients_status_check");
+            DB::statement("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_status_check");
+        }
 
         // Now we can safely update the data since the constraints are gone
         DB::statement("UPDATE stock_statuses SET status = 'non-compliant' WHERE status = 'non-halal'");
         DB::statement("UPDATE ingredients SET status = 'non-compliant' WHERE status = 'non-halal'");
         DB::statement("UPDATE products SET status = 'non-compliant' WHERE status = 'non-halal'");
-        
-        // Add new constraints now that the data complies
-        DB::statement("ALTER TABLE stock_statuses ADD CONSTRAINT stock_statuses_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-compliant'::character varying, 'doubtful'::character varying]::text[]))");
-        DB::statement("ALTER TABLE ingredients ADD CONSTRAINT ingredients_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-compliant'::character varying, 'doubtful'::character varying]::text[]))");
-        DB::statement("ALTER TABLE products ADD CONSTRAINT products_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-compliant'::character varying, 'doubtful'::character varying]::text[]))");
+
+        if (DB::getDriverName() === 'pgsql') {
+            // Add new constraints now that the data complies
+            DB::statement("ALTER TABLE stock_statuses ADD CONSTRAINT stock_statuses_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-compliant'::character varying, 'doubtful'::character varying]::text[]))");
+            DB::statement("ALTER TABLE ingredients ADD CONSTRAINT ingredients_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-compliant'::character varying, 'doubtful'::character varying]::text[]))");
+            DB::statement("ALTER TABLE products ADD CONSTRAINT products_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-compliant'::character varying, 'doubtful'::character varying]::text[]))");
+        }
 
         // Non-constrained string columns
         DB::statement("UPDATE companies SET current_status = 'non-compliant' WHERE current_status = 'non-halal'");
@@ -44,16 +48,18 @@ return new class extends Migration
         DB::statement("UPDATE companies SET current_status = 'non-halal' WHERE current_status = 'non-compliant'");
         DB::statement("UPDATE aaoifi_screenings SET final_status = 'non-halal' WHERE final_status = 'non-compliant'");
 
-        // Drop and recreate constraint for stock_statuses (old)
-        DB::statement("ALTER TABLE stock_statuses DROP CONSTRAINT IF EXISTS stock_statuses_status_check");
-        DB::statement("ALTER TABLE stock_statuses ADD CONSTRAINT stock_statuses_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-halal'::character varying, 'doubtful'::character varying]::text[]))");
-        
-        // Drop and recreate constraint for ingredients (old)
-        DB::statement("ALTER TABLE ingredients DROP CONSTRAINT IF EXISTS ingredients_status_check");
-        DB::statement("ALTER TABLE ingredients ADD CONSTRAINT ingredients_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-halal'::character varying, 'doubtful'::character varying]::text[]))");
-        
-        // Drop and recreate constraint for products (old)
-        DB::statement("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_status_check");
-        DB::statement("ALTER TABLE products ADD CONSTRAINT products_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-halal'::character varying, 'doubtful'::character varying]::text[]))");
+        if (DB::getDriverName() === 'pgsql') {
+            // Drop and recreate constraint for stock_statuses (old)
+            DB::statement("ALTER TABLE stock_statuses DROP CONSTRAINT IF EXISTS stock_statuses_status_check");
+            DB::statement("ALTER TABLE stock_statuses ADD CONSTRAINT stock_statuses_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-halal'::character varying, 'doubtful'::character varying]::text[]))");
+
+            // Drop and recreate constraint for ingredients (old)
+            DB::statement("ALTER TABLE ingredients DROP CONSTRAINT IF EXISTS ingredients_status_check");
+            DB::statement("ALTER TABLE ingredients ADD CONSTRAINT ingredients_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-halal'::character varying, 'doubtful'::character varying]::text[]))");
+
+            // Drop and recreate constraint for products (old)
+            DB::statement("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_status_check");
+            DB::statement("ALTER TABLE products ADD CONSTRAINT products_status_check CHECK (status::text = ANY (ARRAY['halal'::character varying, 'non-halal'::character varying, 'doubtful'::character varying]::text[]))");
+        }
     }
 };

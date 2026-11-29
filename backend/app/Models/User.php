@@ -113,6 +113,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'welcome_email_sent_at' => 'datetime',
             'launch_announcement_sent_at' => 'datetime',
+            'launch_reminder_sent_at' => 'datetime',
+            'go_live_email_sent_at' => 'datetime',
             'password' => 'hashed',
             'preferences' => 'array',
         ];
@@ -138,6 +140,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function subscriptions()
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    public function paymentTransactions()
+    {
+        return $this->hasMany(PaymentTransaction::class);
     }
 
     public function activeSubscription()

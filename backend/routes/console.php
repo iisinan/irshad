@@ -72,3 +72,16 @@ Schedule::command('fetch:resources')->timezone('Africa/Lagos')->dailyAt('02:00')
 
 // Process due Squad tokenized subscription renewals daily at 6 AM Lagos time
 Schedule::command('app:charge-squad-renewals')->timezone('Africa/Lagos')->dailyAt('06:00')->withoutOverlapping()->description('[Irshad] Squad Subscription Renewals — Daily Run')->emailOutputTo('iirshad2026@gmail.com');
+
+// Dec 1st, 2026 Go-Live transition: move early-access users to Miftah & send official launch message + upgrade guide
+Schedule::command('irshad:go-live --force')
+    ->timezone('Africa/Lagos')
+    ->everyFiveMinutes()
+    ->when(function () {
+        $now = now('Africa/Lagos');
+        return $now->greaterThanOrEqualTo(\Carbon\Carbon::parse('2026-12-01 00:00:00', 'Africa/Lagos'))
+            && $now->lessThan(\Carbon\Carbon::parse('2026-12-08 00:00:00', 'Africa/Lagos'));
+    })
+    ->withoutOverlapping()
+    ->description('[Irshad] Official Launch Go-Live Transition (Dec 1, 2026)')
+    ->emailOutputTo('iirshad2026@gmail.com');

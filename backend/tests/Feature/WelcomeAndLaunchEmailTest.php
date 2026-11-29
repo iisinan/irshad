@@ -3,9 +3,16 @@
 namespace Tests\Feature;
 
 use App\Mail\LaunchAnnouncementEmail;
+use App\Mail\LaunchReminderEmail;
+use App\Mail\OfficialLaunchLiveEmail;
 use App\Mail\RizqPlannerAnnouncementEmail;
 use App\Mail\WelcomeEmail;
+use App\Models\PaymentTransaction;
+use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\User;
+use App\Models\UserNotification;
+use App\Models\UserUsage;
 use App\Notifications\VerifyEmailNotification;
 use Database\Seeders\PlanSeeder;
 use Illuminate\Database\Schema\Blueprint;
@@ -23,6 +30,8 @@ class WelcomeAndLaunchEmailTest extends TestCase
 
         foreach ([
             'personal_access_tokens',
+            'user_notifications',
+            'payment_transactions',
             'baskets',
             'watchlists',
             'holdings',
@@ -42,7 +51,10 @@ class WelcomeAndLaunchEmailTest extends TestCase
             $table->timestamp('email_verified_at')->nullable();
             $table->timestamp('welcome_email_sent_at')->nullable();
             $table->timestamp('launch_announcement_sent_at')->nullable();
+            $table->timestamp('launch_reminder_sent_at')->nullable();
+            $table->timestamp('go_live_email_sent_at')->nullable();
             $table->timestamp('rizq_planner_email_sent_at')->nullable();
+            $table->string('fcm_token')->nullable();
             $table->string('password')->nullable();
             $table->string('location')->nullable();
             $table->string('role')->default('user');
@@ -76,9 +88,45 @@ class WelcomeAndLaunchEmailTest extends TestCase
             $table->foreignId('plan_id')->constrained()->cascadeOnDelete();
             $table->string('billing_cycle')->default('quarterly');
             $table->string('gateway')->default('squad');
+            $table->string('squad_token_id')->nullable();
+            $table->string('last_transaction_ref')->nullable();
+            $table->boolean('auto_renew')->default(false);
+            $table->string('notes')->nullable();
             $table->string('status')->default('active');
             $table->timestamp('renews_at')->nullable();
             $table->timestamp('ends_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('payment_transactions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('plan_id')->constrained()->cascadeOnDelete();
+            $table->string('billing_cycle')->default('quarterly');
+            $table->string('gateway')->default('squad');
+            $table->string('transaction_ref')->unique();
+            $table->string('gateway_ref')->nullable();
+            $table->unsignedBigInteger('amount_kobo')->default(0);
+            $table->string('currency')->default('NGN');
+            $table->string('status')->default('pending');
+            $table->string('type')->default('initial');
+            $table->timestamp('paid_at')->nullable();
+            $table->json('raw_payload')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('user_notifications', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('icon')->default('🔔');
+            $table->string('title');
+            $table->text('message');
+            $table->string('category')->default('system');
+            $table->string('action_url')->nullable();
+            $table->string('action_label')->nullable();
+            $table->timestamp('read_at')->nullable();
+            $table->timestamp('archived_at')->nullable();
+            $table->json('meta')->nullable();
             $table->timestamps();
         });
 
@@ -318,5 +366,159 @@ class WelcomeAndLaunchEmailTest extends TestCase
         $this->artisan('irshad:send-rizq-planner-email --force')
             ->assertExitCode(0);
         Mail::assertNothingQueued();
+    }
+
+    public function test_launch_reminder_command_sends_email_and_notification_idempotently(): void
+    {
+        Mail::fake();
+
+        $realUser = User::factory()->create([
+            'name' => 'Amina Bello',
+            'email' => 'amina.reminder@gmail.com',
+            'email_verified_at' => now(),
+        ]);
+        $internalUser = User::factory()->create([
+            'name' => 'Apple Review',
+            'email' => 'apple.review@iirshad.com',
+            'email_verified_at' => now(),
+        ]);
+        $dummyUser = User::factory()->create([
+            'name' => 'Dummy',
+            'email' => 'dummy@example.org',
+            'email_verified_at' => now(),
+        ]);
+
+        // Dry run sends nothing
+        $this->artisan('irshad:send-launch-reminder --dry-run')->assertExitCode(0);
+        Mail::assertNothingSent();
+        $this->assertSame(0, UserNotification::count());
+
+        // Single preview email does not stamp users
+        $this->artisan('irshad:send-launch-reminder --test-email=sinanismailaidris@gmail.com')->assertExitCode(0);
+        Mail::assertSent(LaunchReminderEmail::class, function (LaunchReminderEmail $mail) {
+            return $mail->hasTo('sinanismailaidris@gmail.com')
+                && $mail->content()->markdown === 'emails.launch_reminder';
+        });
+        $this->assertNull($realUser->fresh()->launch_reminder_sent_at);
+
+        // Live reminder run sends email + notification to real user only, skips internal/dummy
+        Mail::fake();
+        $this->artisan('irshad:send-launch-reminder --force')->assertExitCode(0);
+
+        Mail::assertSent(LaunchReminderEmail::class, 1);
+        Mail::assertSent(LaunchReminderEmail::class, fn (LaunchReminderEmail $mail) => $mail->hasTo('amina.reminder@gmail.com'));
+        $this->assertNotNull($realUser->fresh()->launch_reminder_sent_at);
+        $this->assertNull($internalUser->fresh()->launch_reminder_sent_at);
+        $this->assertNull($dummyUser->fresh()->launch_reminder_sent_at);
+        $this->assertSame(1, UserNotification::where('user_id', $realUser->id)->count());
+
+        // Second run is idempotent
+        Mail::fake();
+        $this->artisan('irshad:send-launch-reminder --force')->assertExitCode(0);
+        Mail::assertNothingSent();
+        $this->assertSame(1, UserNotification::where('user_id', $realUser->id)->count());
+    }
+
+    public function test_go_live_command_moves_beta_users_to_miftah_preserves_real_paid_and_notifies_once(): void
+    {
+        Mail::fake();
+
+        $noorPlan = Plan::where('slug', 'max')->firstOrFail();
+        $rawdhaPlan = Plan::where('slug', 'pro')->firstOrFail();
+
+        $betaUser = User::factory()->create([
+            'name' => 'Beta Noor',
+            'email' => 'beta.user@gmail.com',
+            'role' => 'user',
+            'plan' => 'max',
+        ]);
+        Subscription::create([
+            'user_id' => $betaUser->id,
+            'plan_id' => $noorPlan->id,
+            'billing_cycle' => 'yearly',
+            'gateway' => 'admin',
+            'notes' => 'Upgraded all users to Noor',
+            'status' => 'active',
+        ]);
+        UserUsage::create([
+            'user_id' => $betaUser->id,
+            'feature' => 'stock_screens_per_month',
+            'used_count' => 3,
+            'reset_at' => now()->addDays(10),
+        ]);
+
+        $paidUser = User::factory()->create([
+            'name' => 'Paid Rawdha',
+            'email' => 'paid.user@gmail.com',
+            'role' => 'user',
+            'plan' => 'pro',
+        ]);
+        PaymentTransaction::create([
+            'user_id' => $paidUser->id,
+            'plan_id' => $rawdhaPlan->id,
+            'billing_cycle' => 'quarterly',
+            'gateway' => 'squad',
+            'transaction_ref' => 'IRS_REALPAID_001',
+            'amount_kobo' => 650000,
+            'currency' => 'NGN',
+            'status' => 'success',
+            'type' => 'initial',
+            'paid_at' => now(),
+        ]);
+        $paidSub = Subscription::create([
+            'user_id' => $paidUser->id,
+            'plan_id' => $rawdhaPlan->id,
+            'billing_cycle' => 'quarterly',
+            'gateway' => 'squad',
+            'last_transaction_ref' => 'IRS_REALPAID_001',
+            'status' => 'active',
+            'renews_at' => now()->addMonths(3),
+        ]);
+
+        $institutionUser = User::factory()->create([
+            'name' => 'Lotus Desk',
+            'email' => 'lotus@iirshad.com',
+            'role' => 'institution',
+        ]);
+
+        // Dry run changes nothing
+        $this->artisan('irshad:go-live --dry-run')->assertExitCode(0);
+        $this->assertSame('max', $betaUser->fresh()->tier->slug);
+        Mail::assertNothingSent();
+
+        // Execute Go-Live transition
+        $this->artisan('irshad:go-live --force')->assertExitCode(0);
+
+        // Beta user moved to Miftah (Free), usage reset cleanly
+        $betaUser->refresh();
+        $this->assertSame('free', $betaUser->plan);
+        $this->assertSame('free', $betaUser->tier->slug);
+        $this->assertFalse($betaUser->has_paid_subscription);
+        $this->assertSame(0, UserUsage::where('user_id', $betaUser->id)->value('used_count'));
+        $this->assertNotNull($betaUser->go_live_email_sent_at);
+
+        // Paid Squad user preserved on Rawdha
+        $this->assertSame('pro', $paidUser->fresh()->tier->slug);
+        $this->assertSame('active', $paidSub->fresh()->status);
+
+        // Institution role preserved
+        $this->assertSame('institution', $institutionUser->fresh()->tier->slug);
+
+        // Official live + upgrade guide email sent only to transitioned retail user (not paid user), + notification created
+        Mail::assertSent(OfficialLaunchLiveEmail::class, 1);
+        Mail::assertSent(OfficialLaunchLiveEmail::class, function (OfficialLaunchLiveEmail $mail) {
+            $content = $mail->content();
+            return $mail->hasTo('beta.user@gmail.com')
+                && $content->markdown === 'emails.official_launch_live'
+                && str_ends_with((string) ($content->with['pricingUrl'] ?? ''), '/pricing');
+        });
+        $this->assertNull($paidUser->fresh()->go_live_email_sent_at);
+        $this->assertSame(1, UserNotification::where('user_id', $betaUser->id)->count());
+
+        // Subsequent scheduled tick is 100% idempotent
+        Mail::fake();
+        $this->artisan('irshad:go-live --force')->assertExitCode(0);
+        Mail::assertNothingSent();
+        $this->assertSame(1, UserNotification::where('user_id', $betaUser->id)->count());
     }
 }
