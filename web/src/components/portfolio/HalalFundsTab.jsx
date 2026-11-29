@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Search, Calendar, Building2, ChevronDown, ChevronUp, Shield, 
-  Activity, Droplet, Landmark, ExternalLink, Layers, CheckCircle2, 
-  MapPin, Sparkles, Umbrella
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Search, X, ExternalLink, Shield, Landmark, Umbrella, Activity, ChevronRight
 } from 'lucide-react';
 import { fetchHalalDirectory, fetchNgxStocks } from '../../services/api';
 
@@ -27,7 +26,7 @@ const STATIC_BANKING = [
       'Mudarabah (Profit-sharing Savings & Term Deposits)',
       'Murabaha (Cost-plus asset & trade financing)',
       'Ijarah (Lease-to-own equipment & vehicle financing)',
-      'Istisna\'a (Project & real estate construction financing)',
+      "Istisna'a (Project & real estate construction financing)",
       'JaizMobile & Digital Banking Services'
     ]
   },
@@ -147,7 +146,7 @@ const STATIC_TAKAFUL = [
     key_products: [
       'General Takaful: Motor, Fire & Special Perils, Burglary, Marine Cargo',
       'Family Takaful: Group Family Plan, Education Plan, Credit Life Protection',
-      'Engineering & Contractors\' All-Risk Takaful',
+      "Engineering & Contractors' All-Risk Takaful",
       'Micro-Takaful for Individuals and Small Businesses',
       'Annual Participant Underwriting Surplus Sharing'
     ]
@@ -235,7 +234,7 @@ const STATIC_TAKAFUL = [
     website: 'https://salamtakaful.com',
     tagline: 'Peace of Mind through Islamic Solidarity',
     description: 'Northern Nigeria-rooted composite Takaful operator offering grassroots and corporate non-interest insurance, agricultural safety nets, and cooperative family security.',
-    shariah_board: 'Advisory Committee of Experts (ACE) monitoring all Tabarru\' allocations',
+    shariah_board: "Advisory Committee of Experts (ACE) monitoring all Tabarru' allocations",
     key_products: [
       'Family Takaful: Education Support, Individual Family Term, Group Life',
       'General Takaful: Motor, Agribusiness & Livestock, Fire, Marine',
@@ -247,474 +246,467 @@ const STATIC_TAKAFUL = [
 ];
 
 const FUND_TYPE_CONFIG = {
-  'Fixed Income': { bg: 'var(--primary-50)',   color: 'var(--primary)',  label: 'Fixed Income' },
-  'Balanced':     { bg: 'var(--halal-bg)',      color: 'var(--halal)',    label: 'Balanced' },
-  'ETF':          { bg: 'var(--gold-50)',        color: 'var(--accent)',   label: 'ETF' },
-  'Endowment':    { bg: 'var(--gold-100)',       color: 'var(--accent)',   label: 'Endowment' },
-  'Commodities':  { bg: 'var(--gold-50)',        color: 'var(--accent)',   label: 'Commodities' },
+  'Fixed Income': { bg: 'var(--primary-50)', color: 'var(--primary)', border: 'var(--primary-100)', label: 'Fixed Income' },
+  Balanced: { bg: 'var(--halal-bg)', color: 'var(--halal)', border: 'var(--halal-border)', label: 'Balanced' },
+  ETF: { bg: 'var(--gold-50)', color: 'var(--accent)', border: 'var(--gold-border)', label: 'ETF' },
+  Endowment: { bg: 'var(--gold-50)', color: 'var(--accent)', border: 'var(--gold-border)', label: 'Endowment' },
+  Commodities: { bg: 'var(--gold-50)', color: 'var(--accent)', border: 'var(--gold-border)', label: 'Commodities' },
 };
 
 const ALL_FUND_TYPES = ['All Types', ...Object.keys(FUND_TYPE_CONFIG)];
 
-function FundCard({ fund }) {
-  const [expanded, setExpanded] = useState(false);
-  const typeStr = fund.sector || 'Balanced';
-  const type = FUND_TYPE_CONFIG[typeStr] || FUND_TYPE_CONFIG['Balanced'];
-  const fd = fund.fund_details || {};
-  const hasMeta = fd.trustee || fd.custodian;
+function getEntryMeta(entry) {
+  if (!entry) return null;
+  if (entry.kind === 'fund') {
+    const fd = entry.raw?.fund_details || {};
+    const sector = entry.raw?.sector || 'Balanced';
+    return {
+      title: entry.raw?.name,
+      badgeLabel: sector === 'ETF' ? 'Halal ETF' : 'Halal Fund',
+      badgeStyle: { bg: 'var(--gold-50)', color: '#856527', border: 'var(--gold-border)' },
+      statusLabel: 'Halal',
+      provider: fd.provider || '—',
+      typePill: sector,
+      launched: fd.launched || '—',
+      licensePill: 'SEC Registered',
+    };
+  }
+  if (entry.kind === 'banking') {
+    return {
+      title: entry.raw?.name,
+      badgeLabel: 'Non-Interest Bank',
+      badgeStyle: { bg: 'var(--primary-50)', color: 'var(--primary)', border: 'var(--primary-100)' },
+      statusLabel: 'Halal · CBN',
+      provider: entry.raw?.regulator || 'CBN',
+      typePill: 'Banking',
+      launched: entry.raw?.launched || '—',
+      licensePill: entry.raw?.deposit_insurance || 'NDIC Insured',
+    };
+  }
+  return {
+    title: entry.raw?.name,
+    badgeLabel: 'Takaful Operator',
+    badgeStyle: { bg: 'rgba(124, 58, 237, 0.08)', color: '#6d28d9', border: 'rgba(124, 58, 237, 0.22)' },
+    statusLabel: 'Halal · NAICOM',
+    provider: entry.raw?.regulator || 'NAICOM',
+    typePill: 'Takaful',
+    launched: entry.raw?.launched || '—',
+    licensePill: entry.raw?.operational_model || 'Surplus Sharing',
+  };
+}
+
+function DrawerSection({ title, children }) {
+  return (
+    <div style={{ paddingTop: '18px', borderTop: '1px solid var(--border)' }}>
+      <div style={{
+        fontSize: '0.67rem',
+        fontWeight: 800,
+        letterSpacing: '0.9px',
+        textTransform: 'uppercase',
+        color: 'var(--text-muted)',
+        marginBottom: '10px',
+      }}>
+        {title}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function DrawerRow({ label, value, valueColor }) {
+  if (value === undefined || value === null || value === '') return null;
+  return (
+    <div style={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: '16px',
+      fontSize: '0.82rem',
+      lineHeight: 1.5,
+    }}>
+      <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>{label}</span>
+      <span style={{
+        color: valueColor || 'var(--text-dark)',
+        fontWeight: 600,
+        textAlign: 'right',
+        wordBreak: 'break-word',
+      }}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function DirectoryRightDrawer({ entry, onClose }) {
+  useEffect(() => {
+    if (!entry) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [entry, onClose]);
+
+  if (!entry) return null;
+
+  const meta = getEntryMeta(entry);
+  const raw = entry.raw || {};
+  const fd = raw.fund_details || {};
   const history = fd.purification_history || [];
 
-  return (
-    <div style={{
-      background: 'var(--bg)',
-      border: '1px solid var(--border)',
-      borderRadius: '16px',
-      padding: '18px 20px',
-      display: 'flex', flexDirection: 'column', gap: '14px',
-      boxShadow: 'var(--shadow-sm)',
-      position: 'relative',
-      overflow: 'hidden'
-    }}>
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: type.color }} />
-
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+  return createPortal(
+    <div
+      onClick={onClose}
+      role="presentation"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10000,
+        backgroundColor: 'rgba(15, 23, 42, 0.36)',
+        backdropFilter: 'blur(3px)',
+        display: 'flex',
+        justifyContent: 'flex-end',
+      }}
+    >
+      <style>{`
+        @keyframes irshadSlideInRight {
+          from { transform: translateX(100%); opacity: 0.6; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+      `}</style>
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={meta.title}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: 'min(460px, 100vw)',
+          height: '100%',
+          background: 'var(--bg)',
+          borderLeft: '1px solid var(--border-strong)',
+          boxShadow: '-16px 0 48px rgba(0, 0, 0, 0.16)',
+          display: 'flex',
+          flexDirection: 'column',
+          animation: 'irshadSlideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+      >
+        {/* Drawer Header */}
         <div style={{
-          width: '36px', height: '36px', borderRadius: '10px',
-          background: type.bg, color: type.color,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontWeight: 800, fontSize: '1.1rem', flexShrink: 0
+          padding: '22px 24px 18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          flexShrink: 0,
+          background: 'var(--bg)',
         }}>
-          {fund.name.charAt(0).toUpperCase()}
-        </div>
-        <div style={{ flex: 1 }}>
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-dark)', margin: '0 0 6px 0', lineHeight: 1.3 }}>
-            {fund.name}
-          </h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: type.bg, color: type.color,
-              fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px'
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px' }}>
+            <h2 style={{
+              margin: 0,
+              fontSize: '1.18rem',
+              fontWeight: 800,
+              color: 'var(--text-dark)',
+              lineHeight: 1.3,
+              letterSpacing: '-0.2px',
             }}>
-              {type.label}
-            </span>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-section)', color: 'var(--text-muted)',
-              fontSize: '0.65rem', fontWeight: 700
-            }}>
-              SEC Registered
-            </span>
-            {fd.launched && (
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Calendar size={11} /> Est. {fd.launched}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <Building2 size={13} color="var(--text-muted)" />
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{fd.provider || 'N/A'}</span>
-      </div>
-
-      <div style={{ borderTop: '1px solid var(--border)' }} />
-
-      <p style={{
-        fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0,
-        display: '-webkit-box', WebkitLineClamp: expanded ? 'unset' : 2,
-        WebkitBoxOrient: 'vertical', overflow: 'hidden',
-      }}>
-        {fd.investment_components_target || 'No strategy details provided.'}
-      </p>
-
-      {expanded && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '4px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Activity size={13} color="#3b82f6" /> Asset Mix
-            </span>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              {fd.asset_mix || 'Not available.'}
-            </p>
+              {meta.title}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close details drawer"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                border: '1px solid var(--border)',
+                background: 'var(--bg-section)',
+                color: 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <X size={16} />
+            </button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Droplet size={13} color="var(--doubtful, #eab308)" /> Purification Details
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              padding: '3px 10px',
+              borderRadius: '7px',
+              background: meta.badgeStyle.bg,
+              color: meta.badgeStyle.color,
+              border: `1px solid ${meta.badgeStyle.border}`,
+            }}>
+              {meta.badgeLabel}
             </span>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              {fd.purification_note || 'Not disclosed.'}
-            </p>
-            {history.length > 0 && (
-              <div style={{ marginTop: '8px', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                  <thead>
-                    <tr style={{ background: 'var(--bg-section)' }}>
-                      <th style={{ padding: '6px 10px', fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Year</th>
-                      <th style={{ padding: '6px 10px', fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Per Unit (₦)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((h) => (
-                      <tr key={h.year} style={{ borderTop: '1px solid var(--border)' }}>
-                        <td style={{ padding: '6px 10px', fontSize: '0.75rem', fontWeight: 600 }}>{h.year}</td>
-                        <td style={{ padding: '6px 10px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--doubtful, #eab308)' }}>₦{Number(h.per_unit).toFixed(5)}</td>
-                      </tr>
+            <span style={{
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              padding: '3px 10px',
+              borderRadius: '7px',
+              background: 'var(--halal-bg)',
+              color: 'var(--halal)',
+              border: '1px solid var(--halal-border)',
+            }}>
+              {meta.statusLabel}
+            </span>
+          </div>
+        </div>
+
+        {/* Drawer Scrollable Body */}
+        <div style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '0 24px 28px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '18px',
+        }}>
+          {entry.kind === 'fund' && (
+            <>
+              <DrawerSection title="Asset Information">
+                <DrawerRow label="Name" value={raw.name} />
+                <DrawerRow label="Symbol" value={raw.symbol} />
+                <DrawerRow label="Type" value={raw.sector === 'ETF' ? 'Halal ETF' : 'Halal Fund'} />
+                <DrawerRow label="Class" value={raw.sector || 'Balanced'} />
+                <DrawerRow label="Currency" value="NGN" />
+                <DrawerRow label="Launched" value={fd.launched || '—'} />
+              </DrawerSection>
+
+              <DrawerSection title="Issuer / Provider">
+                <DrawerRow label="Name" value={fd.provider || 'N/A'} />
+                <DrawerRow label="SEC registered" value="Yes" />
+                <DrawerRow label="Trustee" value={fd.trustee || 'Not disclosed'} />
+                <DrawerRow label="Custodian" value={fd.custodian || 'Not disclosed'} />
+                {fd.registrar && <DrawerRow label="Registrar" value={fd.registrar} />}
+                {fd.shariah_adviser && <DrawerRow label="Shariah Adviser" value={fd.shariah_adviser} />}
+              </DrawerSection>
+
+              <DrawerSection title="Strategy & Asset Mix">
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                    Investment Components / Mandate
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--text-dark)', lineHeight: 1.6 }}>
+                    {fd.investment_components_target || 'No strategy details provided.'}
+                  </p>
+                </div>
+                <div style={{ marginTop: '6px' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                    Asset Mix
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--text-body)', lineHeight: 1.6 }}>
+                    {fd.asset_mix || 'Current allocation not available.'}
+                  </p>
+                </div>
+              </DrawerSection>
+
+              <DrawerSection title="Shariah & Purification">
+                <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--text-body)', lineHeight: 1.6 }}>
+                  {fd.purification_note || 'Not disclosed in public documents.'}
+                </p>
+                {history.length > 0 && (
+                  <div style={{
+                    marginTop: '6px',
+                    border: '1px solid var(--border)',
+                    borderRadius: '10px',
+                    overflow: 'hidden',
+                  }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ background: 'var(--bg-alt)' }}>
+                          <th style={{ padding: '7px 12px', fontSize: '0.67rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Year</th>
+                          <th style={{ padding: '7px 12px', fontSize: '0.67rem', color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Per Unit (₦)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {history.map((h) => (
+                          <tr key={h.year} style={{ borderTop: '1px solid var(--border)' }}>
+                            <td style={{ padding: '7px 12px', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-dark)' }}>{h.year}</td>
+                            <td style={{ padding: '7px 12px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--doubtful, #d97706)', textAlign: 'right' }}>
+                              ₦{Number(h.per_unit).toFixed(5)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </DrawerSection>
+            </>
+          )}
+
+          {entry.kind === 'banking' && (
+            <>
+              <DrawerSection title="Institution Information">
+                <DrawerRow label="Name" value={raw.name} />
+                <DrawerRow label="Category" value="Non-Interest Banking" />
+                <DrawerRow label="Type" value={raw.sub_type} />
+                <DrawerRow label="Launched" value={raw.launched || '—'} />
+                <DrawerRow label="Headquarters" value={raw.headquarters} />
+              </DrawerSection>
+
+              <DrawerSection title="Regulation & Shariah Governance">
+                <DrawerRow label="Regulator" value={raw.regulator} />
+                <DrawerRow label="License" value={raw.license_type} />
+                <DrawerRow label="Deposit Insurance" value={raw.deposit_insurance} valueColor="var(--halal)" />
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', marginTop: '4px' }}>
+                    Shariah Board
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-dark)', lineHeight: 1.55 }}>
+                    {raw.shariah_board}
+                  </p>
+                </div>
+              </DrawerSection>
+
+              <DrawerSection title="Overview">
+                <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--text-body)', lineHeight: 1.6 }}>
+                  {raw.description}
+                </p>
+              </DrawerSection>
+
+              {Array.isArray(raw.key_products) && raw.key_products.length > 0 && (
+                <DrawerSection title="Key Products & Services">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {raw.key_products.map((prod, idx) => (
+                      <div key={idx} style={{
+                        fontSize: '0.78rem',
+                        color: 'var(--text-dark)',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: 'var(--bg-alt)',
+                        border: '1px solid var(--border)',
+                        fontWeight: 500,
+                      }}>
+                        {prod}
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {hasMeta && (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-              {fd.trustee && (
-                <span style={{
-                  display: 'flex', alignItems: 'center', gap: '5px',
-                  padding: '4px 10px', borderRadius: '8px',
-                  background: 'var(--bg-section)', border: '1px solid var(--border)',
-                  fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600,
-                }}>
-                  <Shield size={10} />
-                  <span style={{ opacity: 0.7 }}>Trustee:</span> {fd.trustee}
-                </span>
+                  </div>
+                </DrawerSection>
               )}
-              {fd.custodian && (
-                <span style={{
-                  display: 'flex', alignItems: 'center', gap: '5px',
-                  padding: '4px 10px', borderRadius: '8px',
-                  background: 'var(--bg-section)', border: '1px solid var(--border)',
-                  fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600,
-                }}>
-                  <Building2 size={10} />
-                  <span style={{ opacity: 0.7 }}>Custodian:</span> {fd.custodian}
-                </span>
+
+              {raw.website && (
+                <div style={{ paddingTop: '6px' }}>
+                  <a
+                    href={raw.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      width: '100%',
+                      padding: '11px 16px',
+                      borderRadius: '10px',
+                      background: 'var(--primary)',
+                      color: '#fff',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Visit Official Website <ExternalLink size={14} />
+                  </a>
+                </div>
               )}
-            </div>
+            </>
+          )}
+
+          {entry.kind === 'takaful' && (
+            <>
+              <DrawerSection title="Operator Information">
+                <DrawerRow label="Name" value={raw.name} />
+                <DrawerRow label="Category" value="Takaful (Islamic Insurance)" />
+                <DrawerRow label="Type" value={raw.sub_type} />
+                <DrawerRow label="Operational Model" value={raw.operational_model} />
+                <DrawerRow label="Launched" value={raw.launched || '—'} />
+                <DrawerRow label="Headquarters" value={raw.headquarters} />
+              </DrawerSection>
+
+              <DrawerSection title="Regulation & Shariah Governance">
+                <DrawerRow label="Regulator" value={raw.regulator} />
+                <DrawerRow label="License" value={raw.license_type} />
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', marginTop: '4px' }}>
+                    Shariah Supervisory Board
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-dark)', lineHeight: 1.55 }}>
+                    {raw.shariah_board}
+                  </p>
+                </div>
+              </DrawerSection>
+
+              <DrawerSection title="Overview">
+                <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--text-body)', lineHeight: 1.6 }}>
+                  {raw.description}
+                </p>
+              </DrawerSection>
+
+              {Array.isArray(raw.key_products) && raw.key_products.length > 0 && (
+                <DrawerSection title="Key Plans & Coverage">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {raw.key_products.map((prod, idx) => (
+                      <div key={idx} style={{
+                        fontSize: '0.78rem',
+                        color: 'var(--text-dark)',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: 'var(--bg-alt)',
+                        border: '1px solid var(--border)',
+                        fontWeight: 500,
+                      }}>
+                        {prod}
+                      </div>
+                    ))}
+                  </div>
+                </DrawerSection>
+              )}
+
+              {raw.website && (
+                <div style={{ paddingTop: '6px' }}>
+                  <a
+                    href={raw.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      width: '100%',
+                      padding: '11px 16px',
+                      borderRadius: '10px',
+                      background: 'var(--primary)',
+                      color: '#fff',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Visit Official Website <ExternalLink size={14} />
+                  </a>
+                </div>
+              )}
+            </>
           )}
         </div>
-      )}
-
-      <button
-        onClick={() => setExpanded(e => !e)}
-        style={{
-          background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: '4px',
-          fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)',
-          width: 'fit-content', marginTop: '4px'
-        }}
-      >
-        {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        {expanded ? 'Show less' : 'Show full details'}
-      </button>
-    </div>
-  );
-}
-
-function BankCard({ bank }) {
-  const [expanded, setExpanded] = useState(false);
-  const themeColor = '#059669'; // Emerald bank theme
-  const themeBg = 'rgba(5, 150, 105, 0.08)';
-
-  return (
-    <div style={{
-      background: 'var(--bg)',
-      border: '1px solid var(--border)',
-      borderRadius: '16px',
-      padding: '18px 20px',
-      display: 'flex', flexDirection: 'column', gap: '14px',
-      boxShadow: 'var(--shadow-sm)',
-      position: 'relative',
-      overflow: 'hidden'
-    }}>
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: themeColor }} />
-
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-        <div style={{
-          width: '40px', height: '40px', borderRadius: '12px',
-          background: themeBg, color: themeColor,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontWeight: 900, fontSize: '1.2rem', flexShrink: 0
-        }}>
-          <Landmark size={20} color={themeColor} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-dark)', margin: '0 0 6px 0', lineHeight: 1.3 }}>
-            {bank.name}
-          </h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: themeBg, color: themeColor,
-              fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px'
-            }}>
-              {bank.sub_type}
-            </span>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: 'rgba(59, 130, 246, 0.08)', color: '#2563eb',
-              fontSize: '0.65rem', fontWeight: 800
-            }}>
-              CBN Licensed
-            </span>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-section)', color: 'var(--text-muted)',
-              fontSize: '0.65rem', fontWeight: 700
-            }}>
-              {bank.deposit_insurance}
-            </span>
-            {bank.launched && (
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Calendar size={11} /> Est. {bank.launched}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <MapPin size={13} color="var(--text-muted)" />
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{bank.headquarters}</span>
-      </div>
-
-      <div style={{ borderTop: '1px solid var(--border)' }} />
-
-      <p style={{
-        fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0,
-        display: '-webkit-box', WebkitLineClamp: expanded ? 'unset' : 2,
-        WebkitBoxOrient: 'vertical', overflow: 'hidden',
-      }}>
-        {bank.description}
-      </p>
-
-      {/* Key Products Preview */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {bank.key_products.slice(0, expanded ? undefined : 3).map((prod, idx) => (
-          <span key={idx} style={{
-            fontSize: '0.7rem', fontWeight: 600, padding: '3px 8px', borderRadius: '6px',
-            background: 'var(--bg-section)', color: 'var(--text-dark)', border: '1px solid var(--border)'
-          }}>
-            {prod}
-          </span>
-        ))}
-        {!expanded && bank.key_products.length > 3 && (
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: themeColor, padding: '3px 6px' }}>
-            +{bank.key_products.length - 3} more
-          </span>
-        )}
-      </div>
-
-      {expanded && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '6px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Shield size={13} color={themeColor} /> Shariah Governance
-            </span>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              {bank.shariah_board}
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <CheckCircle2 size={13} color="#2563eb" /> License &amp; Safety
-            </span>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              {bank.license_type} • Regulated by the {bank.regulator} • Deposits secured by the NDIC.
-            </p>
-          </div>
-
-          {bank.website && (
-            <a
-              href={bank.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '8px 14px', borderRadius: '8px',
-                background: themeBg, color: themeColor,
-                fontSize: '0.75rem', fontWeight: 800, textDecoration: 'none',
-                width: 'fit-content', border: `1px solid ${themeColor}33`,
-                transition: 'all 0.2s ease', marginTop: '4px'
-              }}
-              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-              onMouseLeave={e => e.currentTarget.style.transform = 'none'}
-            >
-              Visit Official Website <ExternalLink size={12} />
-            </a>
-          )}
-        </div>
-      )}
-
-      <button
-        onClick={() => setExpanded(e => !e)}
-        style={{
-          background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: '4px',
-          fontSize: '0.75rem', fontWeight: 700, color: themeColor,
-          width: 'fit-content', marginTop: '4px'
-        }}
-      >
-        {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        {expanded ? 'Show less' : 'Show full details'}
-      </button>
-    </div>
-  );
-}
-
-function TakafulCard({ takaful }) {
-  const [expanded, setExpanded] = useState(false);
-  const themeColor = '#7c3aed'; // Violet / Royal Purple Takaful theme
-  const themeBg = 'rgba(124, 58, 237, 0.08)';
-
-  return (
-    <div style={{
-      background: 'var(--bg)',
-      border: '1px solid var(--border)',
-      borderRadius: '16px',
-      padding: '18px 20px',
-      display: 'flex', flexDirection: 'column', gap: '14px',
-      boxShadow: 'var(--shadow-sm)',
-      position: 'relative',
-      overflow: 'hidden'
-    }}>
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: themeColor }} />
-
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-        <div style={{
-          width: '40px', height: '40px', borderRadius: '12px',
-          background: themeBg, color: themeColor,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontWeight: 900, fontSize: '1.2rem', flexShrink: 0
-        }}>
-          <Umbrella size={20} color={themeColor} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-dark)', margin: '0 0 6px 0', lineHeight: 1.3 }}>
-            {takaful.name}
-          </h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: themeBg, color: themeColor,
-              fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px'
-            }}>
-              {takaful.sub_type}
-            </span>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: 'rgba(234, 179, 8, 0.1)', color: '#d97706',
-              fontSize: '0.65rem', fontWeight: 800
-            }}>
-              NAICOM Licensed
-            </span>
-            <span style={{
-              padding: '2px 8px', borderRadius: '6px', background: 'rgba(34, 197, 94, 0.08)', color: 'var(--halal)',
-              fontSize: '0.65rem', fontWeight: 800
-            }}>
-              Surplus Sharing
-            </span>
-            {takaful.launched && (
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Calendar size={11} /> Est. {takaful.launched}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <MapPin size={13} color="var(--text-muted)" />
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{takaful.headquarters}</span>
-      </div>
-
-      <div style={{ borderTop: '1px solid var(--border)' }} />
-
-      <p style={{
-        fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0,
-        display: '-webkit-box', WebkitLineClamp: expanded ? 'unset' : 2,
-        WebkitBoxOrient: 'vertical', overflow: 'hidden',
-      }}>
-        {takaful.description}
-      </p>
-
-      {/* Operational model badge */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Model:</span>
-        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: themeColor, background: themeBg, padding: '2px 8px', borderRadius: '6px' }}>
-          {takaful.operational_model}
-        </span>
-      </div>
-
-      {/* Key Products Preview */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {takaful.key_products.slice(0, expanded ? undefined : 3).map((prod, idx) => (
-          <span key={idx} style={{
-            fontSize: '0.7rem', fontWeight: 600, padding: '3px 8px', borderRadius: '6px',
-            background: 'var(--bg-section)', color: 'var(--text-dark)', border: '1px solid var(--border)'
-          }}>
-            {prod}
-          </span>
-        ))}
-        {!expanded && takaful.key_products.length > 3 && (
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: themeColor, padding: '3px 6px' }}>
-            +{takaful.key_products.length - 3} more
-          </span>
-        )}
-      </div>
-
-      {expanded && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '6px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Shield size={13} color={themeColor} /> Shariah Supervisory Board
-            </span>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              {takaful.shariah_board}
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)', fontWeight: 800, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Sparkles size={13} color="#d97706" /> Surplus Sharing Mechanism
-            </span>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              Under the Shariah cooperative model, any underwriting surplus remaining in the Tabarru' (mutual assistance) fund after claims &amp; reserves is distributed back to eligible participants.
-            </p>
-          </div>
-
-          {takaful.website && (
-            <a
-              href={takaful.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '8px 14px', borderRadius: '8px',
-                background: themeBg, color: themeColor,
-                fontSize: '0.75rem', fontWeight: 800, textDecoration: 'none',
-                width: 'fit-content', border: `1px solid ${themeColor}33`,
-                transition: 'all 0.2s ease', marginTop: '4px'
-              }}
-              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-              onMouseLeave={e => e.currentTarget.style.transform = 'none'}
-            >
-              Visit Official Website <ExternalLink size={12} />
-            </a>
-          )}
-        </div>
-      )}
-
-      <button
-        onClick={() => setExpanded(e => !e)}
-        style={{
-          background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: '4px',
-          fontSize: '0.75rem', fontWeight: 700, color: themeColor,
-          width: 'fit-content', marginTop: '4px'
-        }}
-      >
-        {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        {expanded ? 'Show less' : 'Show full details'}
-      </button>
-    </div>
+      </aside>
+    </div>,
+    document.body
   );
 }
 
@@ -722,292 +714,387 @@ export default function HalalFundsTab() {
   const [search, setSearch] = useState('');
   const [activeGrouping, setActiveGrouping] = useState('all'); // 'all' | 'funds' | 'banking' | 'takaful'
   const [activeFundType, setActiveFundType] = useState('All Types');
-  
+
   const [funds, setFunds] = useState([]);
   const [banking, setBanking] = useState(STATIC_BANKING);
   const [takaful, setTakaful] = useState(STATIC_TAKAFUL);
   const [loading, setLoading] = useState(true);
+  const [selectedEntry, setSelectedEntry] = useState(null);
 
   useEffect(() => {
-    // 1. Attempt to fetch unified directory from API
     fetchHalalDirectory()
-      .then(res => {
+      .then((res) => {
         if (res) {
-          if (Array.isArray(res.funds) && res.funds.length > 0) {
-            setFunds(res.funds);
-          }
-          if (Array.isArray(res.banking) && res.banking.length > 0) {
-            setBanking(res.banking);
-          }
-          if (Array.isArray(res.takaful) && res.takaful.length > 0) {
-            setTakaful(res.takaful);
-          }
+          if (Array.isArray(res.funds) && res.funds.length > 0) setFunds(res.funds);
+          if (Array.isArray(res.banking) && res.banking.length > 0) setBanking(res.banking);
+          if (Array.isArray(res.takaful) && res.takaful.length > 0) setTakaful(res.takaful);
           setLoading(false);
           return;
         }
-        // Fallback to fetchNgxStocks if directory endpoint isn't ready
-        return fetchNgxStocks().then(stockRes => {
+        return fetchNgxStocks().then((stockRes) => {
           const data = stockRes?.data || [];
-          const mutualFunds = data.filter(s => s.asset_class === 'mutual_fund');
-          setFunds(mutualFunds);
+          setFunds(data.filter((s) => s.asset_class === 'mutual_fund'));
           setLoading(false);
         });
       })
-      .catch(err => {
+      .catch((err) => {
         console.error('Error fetching directory data:', err);
-        // Fallback to fetchNgxStocks
         fetchNgxStocks()
-          .then(stockRes => {
+          .then((stockRes) => {
             const data = stockRes?.data || [];
-            const mutualFunds = data.filter(s => s.asset_class === 'mutual_fund');
-            setFunds(mutualFunds);
+            setFunds(data.filter((s) => s.asset_class === 'mutual_fund'));
             setLoading(false);
           })
           .catch(() => setLoading(false));
       });
   }, []);
 
-  // Filtered lists
-  const filteredFunds = funds.filter(f => {
-    const q = search.toLowerCase();
-    const provider = f.fund_details?.provider || '';
-    const desc = f.fund_details?.investment_components_target || '';
-    const matchSearch = !q || f.name.toLowerCase().includes(q) || provider.toLowerCase().includes(q) || desc.toLowerCase().includes(q);
-    const matchType = activeFundType === 'All Types' || f.sector === activeFundType;
-    return matchSearch && matchType;
-  });
+  const filteredFunds = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return funds.filter((f) => {
+      const provider = f.fund_details?.provider || '';
+      const desc = f.fund_details?.investment_components_target || '';
+      const matchSearch =
+        !q ||
+        (f.name || '').toLowerCase().includes(q) ||
+        (f.symbol || '').toLowerCase().includes(q) ||
+        provider.toLowerCase().includes(q) ||
+        desc.toLowerCase().includes(q);
+      const matchType = activeFundType === 'All Types' || f.sector === activeFundType;
+      return matchSearch && matchType;
+    });
+  }, [funds, search, activeFundType]);
 
-  const filteredBanking = banking.filter(b => {
-    const q = search.toLowerCase();
-    const name = b.name.toLowerCase();
-    const tagline = (b.tagline || '').toLowerCase();
-    const desc = (b.description || '').toLowerCase();
-    const hq = (b.headquarters || '').toLowerCase();
-    const products = (b.key_products || []).join(' ').toLowerCase();
-    return !q || name.includes(q) || tagline.includes(q) || desc.includes(q) || hq.includes(q) || products.includes(q);
-  });
+  const filteredBanking = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return banking.filter((b) => {
+      if (!q) return true;
+      return (
+        b.name.toLowerCase().includes(q) ||
+        (b.tagline || '').toLowerCase().includes(q) ||
+        (b.description || '').toLowerCase().includes(q) ||
+        (b.headquarters || '').toLowerCase().includes(q) ||
+        (b.key_products || []).join(' ').toLowerCase().includes(q)
+      );
+    });
+  }, [banking, search]);
 
-  const filteredTakaful = takaful.filter(t => {
-    const q = search.toLowerCase();
-    const name = t.name.toLowerCase();
-    const tagline = (t.tagline || '').toLowerCase();
-    const desc = (t.description || '').toLowerCase();
-    const hq = (t.headquarters || '').toLowerCase();
-    const products = (t.key_products || []).join(' ').toLowerCase();
-    return !q || name.includes(q) || tagline.includes(q) || desc.includes(q) || hq.includes(q) || products.includes(q);
-  });
+  const filteredTakaful = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return takaful.filter((t) => {
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        (t.tagline || '').toLowerCase().includes(q) ||
+        (t.description || '').toLowerCase().includes(q) ||
+        (t.headquarters || '').toLowerCase().includes(q) ||
+        (t.key_products || []).join(' ').toLowerCase().includes(q)
+      );
+    });
+  }, [takaful, search]);
+
+  const tableRows = useMemo(() => {
+    const rows = [];
+    if (activeGrouping === 'all' || activeGrouping === 'funds') {
+      filteredFunds.forEach((f) => rows.push({ key: `fund-${f.id || f.symbol}`, kind: 'fund', raw: f }));
+    }
+    if (activeGrouping === 'all' || activeGrouping === 'banking') {
+      filteredBanking.forEach((b) => rows.push({ key: `bank-${b.id}`, kind: 'banking', raw: b }));
+    }
+    if (activeGrouping === 'all' || activeGrouping === 'takaful') {
+      filteredTakaful.forEach((t) => rows.push({ key: `takaful-${t.id}`, kind: 'takaful', raw: t }));
+    }
+    return rows;
+  }, [activeGrouping, filteredFunds, filteredBanking, filteredTakaful]);
 
   const totalCount = funds.length + banking.length + takaful.length;
-  const filteredTotal = (activeGrouping === 'all' ? filteredFunds.length + filteredBanking.length + filteredTakaful.length :
-    activeGrouping === 'funds' ? filteredFunds.length :
-    activeGrouping === 'banking' ? filteredBanking.length : filteredTakaful.length);
 
   const GROUPINGS = [
-    { id: 'all', label: 'All', count: totalCount, icon: Layers },
-    { id: 'funds', label: 'Ethical Funds', count: funds.length, icon: Activity },
-    { id: 'banking', label: 'Banking', count: banking.length, icon: Landmark },
-    { id: 'takaful', label: 'Takaful', count: takaful.length, icon: Umbrella },
+    { id: 'all', label: 'All', count: totalCount },
+    { id: 'funds', label: 'Ethical Funds', count: funds.length },
+    { id: 'banking', label: 'Banking', count: banking.length },
+    { id: 'takaful', label: 'Takaful', count: takaful.length },
   ];
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
       {/* Header */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h2 style={{ fontSize: '1.45rem', fontWeight: 900, color: 'var(--text-dark)', letterSpacing: '-0.5px', margin: 0 }}>
-            Halal Directory
-          </h2>
-          <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Comprehensive directory of Shariah-compliant mutual funds, non-interest banks &amp; Takaful operators in Nigeria
-          </p>
-        </div>
-        <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '300px' }}>
-          <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)' }} />
-          <input
-            type="text"
-            placeholder="Search funds, banks, takaful..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{
-              width: '100%', padding: '10px 14px 10px 36px', borderRadius: '12px',
-              border: '1px solid var(--border-strong)', background: 'var(--bg)',
-              fontSize: '0.83rem', color: 'var(--text-dark)', outline: 'none', boxSizing: 'border-box',
-            }}
-          />
-        </div>
+      <div>
+        <h2 style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--text-dark)', letterSpacing: '-0.4px', margin: 0 }}>
+          Halal Directory
+        </h2>
+        <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+          Shariah-compliant mutual funds, non-interest banks &amp; Takaful operators in Nigeria — click any row for full details
+        </p>
       </div>
 
-      {/* Main Grouping Switcher */}
+      {/* Underline Grouping Tabs (matching institutional table directory style) */}
       <div style={{
         display: 'flex',
-        background: 'var(--bg-section)',
-        padding: '5px',
-        borderRadius: '14px',
-        border: '1px solid var(--border)',
-        gap: '6px',
-        overflowX: 'auto',
-        maxWidth: '100%',
-        boxShadow: 'var(--shadow-sm)'
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px',
+        borderBottom: '1px solid var(--border)',
       }}>
-        {GROUPINGS.map(g => {
-          const isActive = activeGrouping === g.id;
-          const Icon = g.icon;
-          return (
-            <button
-              key={g.id}
-              onClick={() => setActiveGrouping(g.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 16px',
-                borderRadius: '10px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: isActive ? 800 : 600,
-                background: isActive ? 'var(--bg)' : 'transparent',
-                color: isActive ? 'var(--primary)' : 'var(--text-muted)',
-                boxShadow: isActive ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              <Icon size={15} color={isActive ? 'var(--primary)' : 'var(--text-muted)'} />
-              <span>{g.label}</span>
-              <span style={{
-                fontSize: '0.68rem',
-                padding: '2px 6px',
-                borderRadius: '8px',
-                background: isActive ? 'var(--primary-10)' : 'var(--border)',
-                color: isActive ? 'var(--primary)' : 'var(--text-muted)',
-                fontWeight: 700
-              }}>
-                {g.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Sub-type filter pills (Visible when in 'funds' grouping or in 'all' when searching funds) */}
-      {(activeGrouping === 'funds' || activeGrouping === 'all') && (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-            Fund Types:
-          </span>
-          {ALL_FUND_TYPES.map(type => {
-            const cfg = FUND_TYPE_CONFIG[type];
-            const isActive = activeFundType === type;
+        <div style={{ display: 'flex', alignItems: 'center', gap: '22px', overflowX: 'auto' }}>
+          {GROUPINGS.map((g) => {
+            const isActive = activeGrouping === g.id;
             return (
               <button
-                key={type}
-                onClick={() => setActiveFundType(type)}
+                key={g.id}
+                type="button"
+                onClick={() => setActiveGrouping(g.id)}
                 style={{
-                  padding: '4px 12px', borderRadius: '20px', cursor: 'pointer',
-                  fontSize: '0.74rem', fontWeight: 700, border: '1.5px solid',
-                  transition: 'all 0.15s',
-                  borderColor: isActive ? (cfg ? cfg.color : 'var(--primary)') : 'var(--border)',
-                  background: isActive ? (cfg ? cfg.bg : 'var(--primary-50)') : 'transparent',
-                  color: isActive ? (cfg ? cfg.color : 'var(--primary)') : 'var(--text-muted)',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: isActive ? '2px solid var(--text-dark)' : '2px solid transparent',
+                  padding: '10px 2px',
+                  marginBottom: '-1px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  fontSize: '0.85rem',
+                  fontWeight: isActive ? 800 : 600,
+                  color: isActive ? 'var(--text-dark)' : 'var(--text-muted)',
+                  whiteSpace: 'nowrap',
+                  transition: 'color 0.15s ease',
                 }}
               >
-                {type}
+                <span>{g.label}</span>
+                <span style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                }}>
+                  {g.count}
+                </span>
               </button>
             );
           })}
         </div>
-      )}
 
-      {/* Result feedback */}
-      {(search || activeFundType !== 'All Types' || activeGrouping !== 'all') && (
-        <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-          {filteredTotal} {filteredTotal === 1 ? 'entry' : 'entries'} found
-        </p>
-      )}
+        {/* Sub-type filter pills when funds are visible */}
+        {(activeGrouping === 'funds' || activeGrouping === 'all') && (
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', paddingBottom: '8px' }}>
+            {ALL_FUND_TYPES.map((type) => {
+              const isActive = activeFundType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setActiveFundType(type)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    cursor: 'pointer',
+                    fontSize: '0.71rem',
+                    fontWeight: 700,
+                    border: '1px solid',
+                    borderColor: isActive ? 'var(--primary)' : 'var(--border)',
+                    background: isActive ? 'var(--primary-50)' : 'transparent',
+                    color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {type}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-      {/* Content Rendering */}
+      {/* Search Bar */}
+      <div style={{ position: 'relative', maxWidth: '340px', width: '100%' }}>
+        <Search
+          size={14}
+          color="var(--text-muted)"
+          style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+        />
+        <input
+          type="text"
+          placeholder="Search by asset, provider, or institution..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '10px 14px 10px 36px',
+            borderRadius: '10px',
+            border: '1px solid var(--border-strong)',
+            background: 'var(--bg)',
+            fontSize: '0.82rem',
+            color: 'var(--text-dark)',
+            outline: 'none',
+            boxSizing: 'border-box',
+          }}
+        />
+      </div>
+
+      {/* Directory Table */}
       {loading ? (
-        <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <div style={{
+          padding: '56px 20px',
+          textAlign: 'center',
+          color: 'var(--text-muted)',
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          borderRadius: '14px',
+          fontSize: '0.88rem',
+        }}>
           Loading directory...
         </div>
-      ) : filteredTotal === 0 ? (
+      ) : tableRows.length === 0 ? (
         <div style={{
-          padding: '60px 20px', textAlign: 'center',
-          background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '16px',
+          padding: '56px 20px',
+          textAlign: 'center',
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          borderRadius: '14px',
         }}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
-            No directory entries found for "{search}"
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
+            No directory entries found{search ? ` for "${search}"` : ''}.
           </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-          
-          {/* SECTION: BANKING */}
-          {(activeGrouping === 'all' || activeGrouping === 'banking') && filteredBanking.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Landmark size={18} color="#059669" />
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-dark)', margin: 0 }}>
-                  Islamic Banking &amp; Non-Interest Financial Institutions
-                </h3>
-                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(5, 150, 105, 0.1)', color: '#059669', fontWeight: 800 }}>
-                  {filteredBanking.length} Licensed Banks
-                </span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '14px' }}>
-                {filteredBanking.map(bank => (
-                  <BankCard key={bank.id} bank={bank} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* SECTION: TAKAFUL */}
-          {(activeGrouping === 'all' || activeGrouping === 'takaful') && filteredTakaful.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Umbrella size={18} color="#7c3aed" />
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-dark)', margin: 0 }}>
-                  Takaful (Islamic Insurance) Operators
-                </h3>
-                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(124, 58, 237, 0.1)', color: '#7c3aed', fontWeight: 800 }}>
-                  {filteredTakaful.length} Composite Operators
-                </span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '14px' }}>
-                {filteredTakaful.map(tak => (
-                  <TakafulCard key={tak.id} takaful={tak} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* SECTION: ETHICAL FUNDS */}
-          {(activeGrouping === 'all' || activeGrouping === 'funds') && filteredFunds.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Activity size={18} color="var(--primary)" />
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-dark)', margin: 0 }}>
-                  Ethical Mutual Funds &amp; ETFs
-                </h3>
-                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '10px', background: 'var(--primary-10)', color: 'var(--primary)', fontWeight: 800 }}>
-                  {filteredFunds.length} SEC-Approved Funds
-                </span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '14px' }}>
-                {filteredFunds.map((fund, i) => (
-                  <FundCard key={fund.id || i} fund={fund} />
-                ))}
-              </div>
-            </div>
-          )}
-
+        <div style={{
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          boxShadow: 'var(--shadow-sm)',
+        }}>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{
+                  borderBottom: '1px solid var(--border)',
+                  background: 'var(--bg-alt)',
+                }}>
+                  {['ASSET / INSTITUTION', 'PROVIDER / REGULATOR', 'TYPE', 'LAUNCHED', 'LICENSE / GOVERNANCE', 'STATUS', ''].map((col, idx) => (
+                    <th
+                      key={col || `col-${idx}`}
+                      style={{
+                        padding: '12px 18px',
+                        fontSize: '0.67rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.7px',
+                        color: 'var(--text-muted)',
+                        textTransform: 'uppercase',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {col}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row) => {
+                  const meta = getEntryMeta(row);
+                  const isSelected = selectedEntry?.key === row.key;
+                  const TypeIcon = row.kind === 'banking' ? Landmark : row.kind === 'takaful' ? Umbrella : Activity;
+                  return (
+                    <tr
+                      key={row.key}
+                      onClick={() => setSelectedEntry(row)}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedEntry(row);
+                        }
+                      }}
+                      style={{
+                        borderBottom: '1px solid var(--border)',
+                        cursor: 'pointer',
+                        background: isSelected ? 'var(--primary-50)' : 'transparent',
+                        transition: 'background 0.14s ease',
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!isSelected) e.currentTarget.style.background = 'var(--bg-alt)';
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!isSelected) e.currentTarget.style.background = 'transparent';
+                      }}
+                    >
+                      <td style={{ padding: '14px 18px', fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-dark)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <span style={{
+                            width: '28px',
+                            height: '28px',
+                            borderRadius: '8px',
+                            background: meta.badgeStyle.bg,
+                            color: meta.badgeStyle.color,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}>
+                            <TypeIcon size={14} />
+                          </span>
+                          <span style={{ lineHeight: 1.35 }}>{meta.title}</span>
+                        </div>
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: '0.81rem', color: 'var(--text-muted)', maxWidth: '240px' }}>
+                        <span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {meta.provider}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 18px', whiteSpace: 'nowrap' }}>
+                        <span style={{
+                          display: 'inline-block',
+                          padding: '3px 9px',
+                          borderRadius: '7px',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          background: meta.badgeStyle.bg,
+                          color: meta.badgeStyle.color,
+                          border: `1px solid ${meta.badgeStyle.border}`,
+                        }}>
+                          {meta.typePill}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: '0.81rem', color: 'var(--text-dark)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        {meta.launched}
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: '0.79rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {meta.licensePill}
+                      </td>
+                      <td style={{ padding: '14px 18px', whiteSpace: 'nowrap' }}>
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '3px 9px',
+                          borderRadius: '7px',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          background: 'var(--halal-bg)',
+                          color: 'var(--halal)',
+                          border: '1px solid var(--halal-border)',
+                        }}>
+                          <Shield size={11} /> Halal
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 14px', textAlign: 'right', color: 'var(--text-muted)', width: '28px' }}>
+                        <ChevronRight size={15} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
+      {/* Right-Side Slide-Over Detail Drawer */}
+      <DirectoryRightDrawer
+        entry={selectedEntry}
+        onClose={() => setSelectedEntry(null)}
+      />
     </div>
   );
 }
