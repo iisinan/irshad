@@ -46,8 +46,9 @@ RUN composer config --global process-timeout 600 && \
 # Copy application source code
 COPY . /var/www
 
-# Setup RoadRunner binary and run Composer autoloader optimization
-RUN cp /usr/local/bin/rr /var/www/rr && chmod +x /var/www/rr /usr/local/bin/rr && \
+# Ensure Laravel writable framework/cache directories exist before package:discover / autoload dump
+RUN mkdir -p /var/www/storage/framework/views /var/www/storage/framework/cache/data /var/www/storage/framework/sessions /var/www/storage/logs /var/www/bootstrap/cache && \
+    cp /usr/local/bin/rr /var/www/rr && chmod +x /var/www/rr /usr/local/bin/rr && \
     composer dump-autoload --optimize --no-dev
 
 # Set permissions for Laravel
