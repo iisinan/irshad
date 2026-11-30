@@ -6,17 +6,30 @@ import 'package:irshad_mobile/core/api/api_service.dart';
 import 'package:irshad_mobile/core/theme/app_theme.dart';
 import 'package:irshad_mobile/features/portfolio/ui/tabs/resources_tab.dart';
 
-const Map<String, dynamic> _defaultDangoteUpdateVideo = {
-  'id': 43,
-  'title': 'Dangote Refinery IPO Update',
-  'scholar': 'Irshad',
-  'type': 'video',
-  'category': 'Investment Literacy',
-  'url': 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/kNhaPj92lcU0MarD7cLcmmKKLMi8NNtpTyU695qN.mp4',
-  'thumbnail': null,
-  'duration': null,
-  'description': 'Latest Dangote Refinery IPO update on shares landing in CSCS accounts and Shariah compliance analysis.',
-};
+const List<Map<String, dynamic>> _defaultDangoteUpdateVideos = [
+  {
+    'id': 43,
+    'title': 'Dangote Refinery IPO Update',
+    'scholar': 'Irshad',
+    'type': 'video',
+    'category': 'Investment Literacy',
+    'url': 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/kNhaPj92lcU0MarD7cLcmmKKLMi8NNtpTyU695qN.mp4',
+    'thumbnail': null,
+    'duration': null,
+    'description': 'Latest Dangote Refinery IPO update on shares landing in CSCS accounts and Shariah compliance analysis.',
+  },
+  {
+    'id': 42,
+    'title': 'Dangote Refinery IPO - What next?',
+    'scholar': 'Irshad',
+    'type': 'video',
+    'category': 'Investment Literacy',
+    'url': 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/YSpq5VJtgXuKt83ivqmCpPsDamuMFKqNTeo7ToW4.mp4',
+    'thumbnail': null,
+    'duration': null,
+    'description': 'Follow-up insights and guidance on what comes next after the Dangote Petroleum Refinery & Petrochemicals IPO.',
+  },
+];
 
 class UpdatesIpoTab extends StatefulWidget {
   const UpdatesIpoTab({super.key});
@@ -26,7 +39,8 @@ class UpdatesIpoTab extends StatefulWidget {
 }
 
 class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
-  Map<String, dynamic> _dangoteVideo = Map<String, dynamic>.from(_defaultDangoteUpdateVideo);
+  List<Map<String, dynamic>> _dangoteVideos =
+      _defaultDangoteUpdateVideos.map((v) => Map<String, dynamic>.from(v)).toList();
 
   @override
   void initState() {
@@ -34,28 +48,34 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
     _syncDangoteVideoFromResources();
   }
 
-  Map<String, dynamic>? _matchDangoteVideo(List<dynamic> list) {
-    Map<String, dynamic>? bestMatch;
-    int bestId = 0;
+  List<Map<String, dynamic>>? _matchDangoteVideos(List<dynamic> list) {
+    final byId = <int, Map<String, dynamic>>{
+      for (final v in _defaultDangoteUpdateVideos)
+        (int.tryParse((v['id'] ?? '').toString()) ?? 0): Map<String, dynamic>.from(v),
+    };
+    var hasMatch = false;
     for (final item in list) {
       if (item is Map) {
         final type = (item['type'] ?? '').toString().toLowerCase();
         if (type != 'video') continue;
         final title = (item['title'] ?? '').toString().toLowerCase();
         final id = int.tryParse((item['id'] ?? '').toString()) ?? 0;
-        final isTarget = id == 43 || (id >= 43 && title.contains('dangote') && (title.contains('ipo') || title.contains('refin')));
+        final isTarget = id == 43 ||
+            id == 42 ||
+            (id >= 42 && title.contains('dangote') && (title.contains('ipo') || title.contains('refin')));
         if (isTarget) {
-          if (id == 43) {
-            return Map<String, dynamic>.from(item);
-          }
-          if (id > bestId) {
-            bestId = id;
-            bestMatch = Map<String, dynamic>.from(item);
-          }
+          hasMatch = true;
+          final base = byId[id] ?? const <String, dynamic>{};
+          byId[id] = {
+            ...base,
+            ...Map<String, dynamic>.from(item),
+          };
         }
       }
     }
-    return bestMatch;
+    if (!hasMatch) return null;
+    final entries = byId.entries.toList()..sort((a, b) => b.key.compareTo(a.key));
+    return entries.take(2).map((e) => e.value).toList();
   }
 
   Future<void> _syncDangoteVideoFromResources() async {
@@ -65,13 +85,10 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
       if (cachedStr != null) {
         final Map<String, dynamic> cached = jsonDecode(cachedStr);
         final List<dynamic> list = cached['data'] ?? [];
-        final matched = _matchDangoteVideo(list);
+        final matched = _matchDangoteVideos(list);
         if (matched != null && mounted) {
           setState(() {
-            _dangoteVideo = {
-              ..._defaultDangoteUpdateVideo,
-              ...matched,
-            };
+            _dangoteVideos = matched;
           });
         }
       }
@@ -81,13 +98,10 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
       final response = await ApiService().get('resources');
       if (response.statusCode == 200) {
         final List<dynamic> list = response.data['data'] ?? [];
-        final matched = _matchDangoteVideo(list);
+        final matched = _matchDangoteVideos(list);
         if (matched != null && mounted) {
           setState(() {
-            _dangoteVideo = {
-              ..._defaultDangoteUpdateVideo,
-              ...matched,
-            };
+            _dangoteVideos = matched;
           });
         }
       }
@@ -115,7 +129,7 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
       'dateEnd': 'Oct 13, 2026',
       'price': '₦525/share',
       'sourceUrl': 'https://acrobat.adobe.com/id/urn:aaid:sc:EU:9676fb4f-2d53-4785-a994-5cac81b2c454?viewer%21megaVerb=group-discover',
-      'updateVideo': _dangoteVideo,
+      'updateVideos': _dangoteVideos,
     };
 
     return ListView(
@@ -156,10 +170,10 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
     );
   }
 
-  Widget _buildVideoUpdateBanner(BuildContext context, Map<String, dynamic> video, {bool isModal = false}) {
+  Widget _buildVideoUpdateBanner(BuildContext context, Map<String, dynamic> video, {bool isModal = false, bool isLast = true}) {
     final title = (video['title'] ?? 'Dangote Refinery IPO Update').toString();
     final scholar = (video['scholar'] ?? 'Irshad').toString();
-    final category = (video['category'] ?? 'Investing Literacy').toString();
+    final category = (video['category'] ?? 'Investment Literacy').toString();
     final thumbnail = video['thumbnail']?.toString();
 
     return GestureDetector(
@@ -178,7 +192,7 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
           ),
           borderRadius: isModal
               ? BorderRadius.circular(18)
-              : const BorderRadius.vertical(bottom: Radius.circular(20)),
+              : (isLast ? const BorderRadius.vertical(bottom: Radius.circular(20)) : BorderRadius.zero),
           border: isModal
               ? Border.all(color: context.primary.withValues(alpha: 0.25))
               : Border(top: BorderSide(color: context.appColors.divider)),
@@ -345,7 +359,7 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
   }
 
   Widget _buildIPOCard(BuildContext context, Map<String, dynamic> ipo) {
-    final updateVideo = ipo['updateVideo'] as Map<String, dynamic>?;
+    final updateVideos = (ipo['updateVideos'] as List<Map<String, dynamic>>?) ?? const [];
 
     return GestureDetector(
       onTap: () => _showModal(context, ipo),
@@ -447,8 +461,12 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
                 ],
               ),
             ),
-            if (updateVideo != null)
-              _buildVideoUpdateBanner(context, updateVideo),
+            for (var i = 0; i < updateVideos.length; i++)
+              _buildVideoUpdateBanner(
+                context,
+                updateVideos[i],
+                isLast: i == updateVideos.length - 1,
+              ),
           ],
         ),
       ),
@@ -456,7 +474,7 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
   }
 
   void _showModal(BuildContext context, Map<String, dynamic> ipo) {
-    final updateVideo = ipo['updateVideo'] as Map<String, dynamic>?;
+    final updateVideos = (ipo['updateVideos'] as List<Map<String, dynamic>>?) ?? const [];
 
     showModalBottomSheet(
       context: context,
@@ -527,9 +545,11 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
               child: ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
-                  if (updateVideo != null) ...[
-                    _buildVideoUpdateBanner(context, updateVideo, isModal: true),
-                    const SizedBox(height: 20),
+                  if (updateVideos.isNotEmpty) ...[
+                    for (var i = 0; i < updateVideos.length; i++) ...[
+                      _buildVideoUpdateBanner(context, updateVideos[i], isModal: true),
+                      SizedBox(height: i == updateVideos.length - 1 ? 20 : 12),
+                    ],
                   ],
                   // Key Metrics
                   Row(

@@ -5,17 +5,30 @@ import localforage from 'localforage';
 import api from '../../services/api';
 import { ResourceViewerModal } from '../ResourceMedia';
 
-const DEFAULT_DANGOTE_UPDATE_VIDEO = {
-  id: 43,
-  title: 'Dangote Refinery IPO Update',
-  scholar: 'Irshad',
-  type: 'video',
-  category: 'Investment Literacy',
-  url: 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/kNhaPj92lcU0MarD7cLcmmKKLMi8NNtpTyU695qN.mp4',
-  thumbnail: null,
-  duration: null,
-  description: 'Latest Dangote Refinery IPO update on shares landing in CSCS accounts and Shariah compliance insights.'
-};
+const DEFAULT_DANGOTE_UPDATE_VIDEOS = [
+  {
+    id: 43,
+    title: 'Dangote Refinery IPO Update',
+    scholar: 'Irshad',
+    type: 'video',
+    category: 'Investment Literacy',
+    url: 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/kNhaPj92lcU0MarD7cLcmmKKLMi8NNtpTyU695qN.mp4',
+    thumbnail: null,
+    duration: null,
+    description: 'Latest Dangote Refinery IPO update on shares landing in CSCS accounts and Shariah compliance insights.'
+  },
+  {
+    id: 42,
+    title: 'Dangote Refinery IPO - What next?',
+    scholar: 'Irshad',
+    type: 'video',
+    category: 'Investment Literacy',
+    url: 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/YSpq5VJtgXuKt83ivqmCpPsDamuMFKqNTeo7ToW4.mp4',
+    thumbnail: null,
+    duration: null,
+    description: 'Follow-up insights and guidance on what comes next after the Dangote Petroleum Refinery & Petrochemicals IPO.'
+  }
+];
 
 const INITIAL_IPO_LIST = [
   {
@@ -37,24 +50,35 @@ const INITIAL_IPO_LIST = [
     dateEnd: 'October 13, 2026',
     price: '₦525 per share',
     sourceUrl: 'https://acrobat.adobe.com/id/urn:aaid:sc:EU:9676fb4f-2d53-4785-a994-5cac81b2c454?viewer%21megaVerb=group-discover',
-    updateVideo: DEFAULT_DANGOTE_UPDATE_VIDEO
+    updateVideos: DEFAULT_DANGOTE_UPDATE_VIDEOS
   }
 ];
 
-function matchDangoteIpoVideo(resources) {
+function matchDangoteIpoVideos(resources) {
   if (!Array.isArray(resources)) return null;
-  const matches = resources.filter(item => {
-    if (!item || item.type !== 'video') return false;
+  const byId = new Map(DEFAULT_DANGOTE_UPDATE_VIDEOS.map(v => [Number(v.id), v]));
+  let hasMatch = false;
+  for (const item of resources) {
+    if (!item || item.type !== 'video') continue;
     const id = Number(item.id) || 0;
     const title = String(item.title || '').toLowerCase();
-    return id === 43 || (id >= 43 && title.includes('dangote') && (title.includes('ipo') || title.includes('refin')));
-  });
-  if (matches.length === 0) return null;
-  return matches.find(item => Number(item.id) === 43) || matches.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))[0];
+    const isTarget = id === 43 || id === 42 || (id >= 42 && title.includes('dangote') && (title.includes('ipo') || title.includes('refin')));
+    if (isTarget) {
+      hasMatch = true;
+      const base = byId.get(id) || {};
+      byId.set(id, { ...base, ...item });
+    }
+  }
+  if (!hasMatch) return null;
+  return Array.from(byId.values())
+    .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
+    .slice(0, 2);
 }
 
 function IPOCard({ ipo, onClick, onWatchVideo }) {
-  const video = ipo.updateVideo;
+  const videos = Array.isArray(ipo.updateVideos)
+    ? ipo.updateVideos
+    : (ipo.updateVideo ? [ipo.updateVideo] : []);
 
   return (
     <div 
@@ -111,9 +135,10 @@ function IPOCard({ ipo, onClick, onWatchVideo }) {
         </div>
       </div>
 
-      {/* Video Update Banner on the Dangote IPO Card */}
-      {video && (
+      {/* Video Update Banners on the Dangote IPO Card */}
+      {videos.map((video) => (
         <div
+          key={video.id || video.url}
           onClick={(e) => {
             e.stopPropagation();
             onWatchVideo(video);
@@ -267,7 +292,7 @@ function IPOCard({ ipo, onClick, onWatchVideo }) {
             Watch Video
           </button>
         </div>
-      )}
+      ))}
     </div>
   );
 }
@@ -331,87 +356,91 @@ function IPOModal({ ipo, onClose, onWatchVideo }) {
 
         {/* Body */}
         <div style={{ padding: '32px' }}>
-          {/* Video Update Highlight inside IPO Modal */}
-          {ipo.updateVideo && (
-            <div
-              onClick={() => onWatchVideo && onWatchVideo(ipo.updateVideo)}
-              style={{
-                marginBottom: '28px',
-                padding: '16px 20px',
-                borderRadius: '20px',
-                border: '1px solid var(--primary-100)',
-                background: 'linear-gradient(135deg, var(--primary-50) 0%, var(--bg-section) 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '16px',
-                cursor: 'pointer',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: '220px' }}>
+          {/* Video Update Highlights inside IPO Modal */}
+          {(Array.isArray(ipo.updateVideos) ? ipo.updateVideos : (ipo.updateVideo ? [ipo.updateVideo] : [])).length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
+              {(Array.isArray(ipo.updateVideos) ? ipo.updateVideos : [ipo.updateVideo]).map((video) => (
                 <div
+                  key={video.id || video.url}
+                  onClick={() => onWatchVideo && onWatchVideo(video)}
                   style={{
-                    width: '88px',
-                    height: '54px',
-                    borderRadius: '10px',
-                    overflow: 'hidden',
-                    position: 'relative',
-                    background: '#0f172a',
-                    flexShrink: 0,
+                    padding: '16px 20px',
+                    borderRadius: '20px',
+                    border: '1px solid var(--primary-100)',
+                    background: 'linear-gradient(135deg, var(--primary-50) 0%, var(--bg-section) 100%)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                    cursor: 'pointer',
                   }}
                 >
-                  <video
-                    src={`${ipo.updateVideo.url}#t=0.5`}
-                    preload="metadata"
-                    muted
-                    playsInline
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85, pointerEvents: 'none' }}
-                  />
-                  <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.28)' }}>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Play size={12} fill="currentColor" style={{ marginLeft: '2px' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: '220px' }}>
+                    <div
+                      style={{
+                        width: '88px',
+                        height: '54px',
+                        borderRadius: '10px',
+                        overflow: 'hidden',
+                        position: 'relative',
+                        background: '#0f172a',
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <video
+                        src={`${video.url}#t=0.5`}
+                        preload="metadata"
+                        muted
+                        playsInline
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85, pointerEvents: 'none' }}
+                      />
+                      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.28)' }}>
+                        <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Play size={12} fill="currentColor" style={{ marginLeft: '2px' }} />
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>
+                        Video Update • {video.category || 'Investment Literacy'}
+                      </div>
+                      <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-dark)' }}>
+                        {video.title}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        By {video.scholar || 'Irshad'}
+                      </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onWatchVideo) onWatchVideo(video);
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '9px 16px',
+                      borderRadius: '10px',
+                      background: 'var(--primary)',
+                      color: '#fff',
+                      border: 'none',
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Play size={13} fill="currentColor" />
+                    Play Video
+                  </button>
                 </div>
-                <div>
-                  <div style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>
-                    Video Update • {ipo.updateVideo.category || 'Investing Literacy'}
-                  </div>
-                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-dark)' }}>
-                    {ipo.updateVideo.title}
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    By {ipo.updateVideo.scholar || 'Irshad'}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (onWatchVideo) onWatchVideo(ipo.updateVideo);
-                }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '9px 16px',
-                  borderRadius: '10px',
-                  background: 'var(--primary)',
-                  color: '#fff',
-                  border: 'none',
-                  fontSize: '0.75rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                <Play size={13} fill="currentColor" />
-                Play Video
-              </button>
+              ))}
             </div>
           )}
 
@@ -498,17 +527,14 @@ export default function UpdatesIPO() {
   useEffect(() => {
     let isMounted = true;
 
-    const applyMatchedVideo = (matched) => {
-      if (!matched || !isMounted) return;
+    const applyMatchedVideos = (matchedList) => {
+      if (!Array.isArray(matchedList) || matchedList.length === 0 || !isMounted) return;
       setIpoList(prev =>
         prev.map(ipo =>
           ipo.id === 'dangote-refinery'
             ? {
                 ...ipo,
-                updateVideo: {
-                  ...DEFAULT_DANGOTE_UPDATE_VIDEO,
-                  ...matched,
-                },
+                updateVideos: matchedList,
               }
             : ipo
         )
@@ -518,8 +544,8 @@ export default function UpdatesIPO() {
     localforage
       .getItem('irshad_resources_cache')
       .then(cached => {
-        const matched = matchDangoteIpoVideo(cached);
-        if (matched) applyMatchedVideo(matched);
+        const matched = matchDangoteIpoVideos(cached);
+        if (matched) applyMatchedVideos(matched);
       })
       .catch(() => {});
 
@@ -527,8 +553,8 @@ export default function UpdatesIPO() {
       .get('/resources', { params: { search: 'Dangote', type: 'video' } })
       .then(res => {
         const list = res?.data?.data || [];
-        const matched = matchDangoteIpoVideo(list);
-        if (matched) applyMatchedVideo(matched);
+        const matched = matchDangoteIpoVideos(list);
+        if (matched) applyMatchedVideos(matched);
       })
       .catch(() => {});
 
