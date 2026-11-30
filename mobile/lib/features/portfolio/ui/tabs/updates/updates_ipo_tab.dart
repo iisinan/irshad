@@ -7,15 +7,15 @@ import 'package:irshad_mobile/core/theme/app_theme.dart';
 import 'package:irshad_mobile/features/portfolio/ui/tabs/resources_tab.dart';
 
 const Map<String, dynamic> _defaultDangoteUpdateVideo = {
-  'id': 40,
-  'title': 'Update on Dangote Refinery IPO',
+  'id': 43,
+  'title': 'Dangote Refinery IPO Update',
   'scholar': 'Irshad',
   'type': 'video',
-  'category': 'Investing Literacy',
-  'url': 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/fNUH0FFpAqm0ukNEo2yatrR0wfpadba5TuZWz0df.mp4',
+  'category': 'Investment Literacy',
+  'url': 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/kNhaPj92lcU0MarD7cLcmmKKLMi8NNtpTyU695qN.mp4',
   'thumbnail': null,
   'duration': null,
-  'description': 'Latest update and Shariah compliance analysis on the Dangote Petroleum Refinery & Petrochemicals Initial Public Offering (IPO).',
+  'description': 'Latest Dangote Refinery IPO update on shares landing in CSCS accounts and Shariah compliance analysis.',
 };
 
 class UpdatesIpoTab extends StatefulWidget {
@@ -35,18 +35,27 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
   }
 
   Map<String, dynamic>? _matchDangoteVideo(List<dynamic> list) {
+    Map<String, dynamic>? bestMatch;
+    int bestId = 0;
     for (final item in list) {
       if (item is Map) {
         final type = (item['type'] ?? '').toString().toLowerCase();
         if (type != 'video') continue;
         final title = (item['title'] ?? '').toString().toLowerCase();
-        final id = item['id'];
-        if (id == 40 || (title.contains('dangote') && (title.contains('ipo') || title.contains('refin')))) {
-          return Map<String, dynamic>.from(item);
+        final id = int.tryParse((item['id'] ?? '').toString()) ?? 0;
+        final isTarget = id == 43 || (id >= 43 && title.contains('dangote') && (title.contains('ipo') || title.contains('refin')));
+        if (isTarget) {
+          if (id == 43) {
+            return Map<String, dynamic>.from(item);
+          }
+          if (id > bestId) {
+            bestId = id;
+            bestMatch = Map<String, dynamic>.from(item);
+          }
         }
       }
     }
-    return null;
+    return bestMatch;
   }
 
   Future<void> _syncDangoteVideoFromResources() async {
@@ -148,7 +157,7 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
   }
 
   Widget _buildVideoUpdateBanner(BuildContext context, Map<String, dynamic> video, {bool isModal = false}) {
-    final title = (video['title'] ?? 'Update on Dangote Refinery IPO').toString();
+    final title = (video['title'] ?? 'Dangote Refinery IPO Update').toString();
     final scholar = (video['scholar'] ?? 'Irshad').toString();
     final category = (video['category'] ?? 'Investing Literacy').toString();
     final thumbnail = video['thumbnail']?.toString();

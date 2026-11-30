@@ -6,15 +6,15 @@ import api from '../../services/api';
 import { ResourceViewerModal } from '../ResourceMedia';
 
 const DEFAULT_DANGOTE_UPDATE_VIDEO = {
-  id: 40,
-  title: 'Update on Dangote Refinery IPO',
+  id: 43,
+  title: 'Dangote Refinery IPO Update',
   scholar: 'Irshad',
   type: 'video',
-  category: 'Investing Literacy',
-  url: 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/fNUH0FFpAqm0ukNEo2yatrR0wfpadba5TuZWz0df.mp4',
+  category: 'Investment Literacy',
+  url: 'https://irshad-backend-production.up.railway.app/api/v1/resources/media/kNhaPj92lcU0MarD7cLcmmKKLMi8NNtpTyU695qN.mp4',
   thumbnail: null,
   duration: null,
-  description: 'Latest update and Shariah compliance insights on the Dangote Petroleum Refinery & Petrochemicals Initial Public Offering (IPO).'
+  description: 'Latest Dangote Refinery IPO update on shares landing in CSCS accounts and Shariah compliance insights.'
 };
 
 const INITIAL_IPO_LIST = [
@@ -43,11 +43,14 @@ const INITIAL_IPO_LIST = [
 
 function matchDangoteIpoVideo(resources) {
   if (!Array.isArray(resources)) return null;
-  return resources.find(item => {
+  const matches = resources.filter(item => {
     if (!item || item.type !== 'video') return false;
+    const id = Number(item.id) || 0;
     const title = String(item.title || '').toLowerCase();
-    return (title.includes('dangote') && (title.includes('ipo') || title.includes('refin'))) || item.id === 40;
-  }) || null;
+    return id === 43 || (id >= 43 && title.includes('dangote') && (title.includes('ipo') || title.includes('refin')));
+  });
+  if (matches.length === 0) return null;
+  return matches.find(item => Number(item.id) === 43) || matches.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))[0];
 }
 
 function IPOCard({ ipo, onClick, onWatchVideo }) {
