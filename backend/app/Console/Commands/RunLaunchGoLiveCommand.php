@@ -28,6 +28,10 @@ class RunLaunchGoLiveCommand extends Command
 
     protected $description = 'Transition early-access users to Miftah (Free) on launch day and send the official Go-Live upgrade guide.';
 
+    private const PRESERVED_DEMO_EMAILS = [
+        'apple.review@iirshad.com',
+    ];
+
     private static function isSyntheticOrInternalEmail(string $email): bool
     {
         return ! filter_var($email, FILTER_VALIDATE_EMAIL)
@@ -74,19 +78,21 @@ class RunLaunchGoLiveCommand extends Command
 
         $subsToExpireQuery = Subscription::query()
             ->whereIn('status', ['active', 'canceled', 'past_due'])
-            ->whereHas('user', fn ($q) => $q->where('role', 'user'))
+            ->whereHas('user', fn ($q) => $q->where('role', 'user')->whereNotIn('email', self::PRESERVED_DEMO_EMAILS))
             ->when(! empty($verifiedPaidSubIds), fn ($q) => $q->whereNotIn('id', $verifiedPaidSubIds));
 
         $subsToExpireCount = (clone $subsToExpireQuery)->count();
 
         $usersToUpdatePlanCount = User::query()
             ->where('role', 'user')
+            ->whereNotIn('email', self::PRESERVED_DEMO_EMAILS)
             ->where('plan', '!=', 'free')
             ->whereDoesntHave('subscriptions', fn ($q) => $q->whereIn('id', $verifiedPaidSubIds ?: [-1]))
             ->count();
 
         $notifyQuery = User::query()
             ->where('role', 'user')
+            ->whereNotIn('email', self::PRESERVED_DEMO_EMAILS)
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->when(! empty($verifiedPaidSubIds), fn ($q) => $q->whereDoesntHave('subscriptions', fn ($sq) => $sq->whereIn('id', $verifiedPaidSubIds)));
@@ -133,6 +139,7 @@ class RunLaunchGoLiveCommand extends Command
 
                 User::query()
                     ->where('role', 'user')
+                    ->whereNotIn('email', self::PRESERVED_DEMO_EMAILS)
                     ->where('plan', '!=', 'free')
                     ->when(! empty($verifiedPaidSubIds), fn ($q) => $q->whereDoesntHave('subscriptions', fn ($sq) => $sq->whereIn('id', $verifiedPaidSubIds)))
                     ->update(['plan' => 'free', 'updated_at' => $now]);
