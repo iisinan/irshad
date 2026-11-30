@@ -48,23 +48,16 @@ class DividendPurificationDueNotification extends Notification implements Should
         $firstName = $notifiable->first_name ?? explode(' ', $notifiable->name ?? '')[0] ?? 'there';
         $symbol = $this->company->symbol ?? $this->holding->symbol;
         $companyName = $this->company->name ?? $symbol;
-        $shares = number_format((float) $this->holding->shares);
-        $divPerShare = number_format((float) ($this->dividend->amount ?? 0), 2);
-        $totalDividends = number_format((float) ($this->holding->shares * ($this->dividend->amount ?? 0)), 2);
-        $dueFormatted = number_format($this->purificationDue, 2);
-        $ratio = number_format((float) ($this->company->aaoifiScreening?->impermissible_income_ratio ?? 0), 2);
         $payDate = $this->dividend->pay_date ? \Carbon\Carbon::parse($this->dividend->pay_date)->format('M j, Y') : 'today';
 
-        $subject = "💧 Dividend Purification Due: {$symbol} paid today";
+        $subject = "💧 {$symbol} Dividend Paid Today";
 
         return (new MailMessage)
             ->subject($subject)
             ->greeting('As-salamu alaykum, ' . $firstName . '!')
-            ->line("**{$companyName} ({$symbol})** has officially paid its dividend of **₦{$divPerShare}/share** today, **{$payDate}**.")
-            ->line("Based on your holding of **{$shares} shares**, your total dividend payout entitlement is **₦{$totalDividends}**.")
-            ->line("Per AAOIFI Shariah standards, this company has an incidental impermissible income ratio of **{$ratio}%**. The purification amount due from this payout is **₦{$dueFormatted}**.")
-            ->action('Purify My Dividend Now', config('app.frontend_url', 'https://iirshad.com') . '/portfolio#purification')
-            ->line('Please donate this amount to an eligible charitable cause of your choice to ensure your investment income remains purified and blessed.')
+            ->line("**{$companyName} ({$symbol})** has officially paid a dividend today (**{$payDate}**).")
+            ->line('Because this holding is subject to AAOIFI Shariah dividend purification, please log in to the Irshad app or web portal to view your dividend details and exact purification amount due.')
+            ->action('Log In to View Purification Details', config('app.frontend_url', 'https://iirshad.com') . '/portfolio#purification')
             ->line('May Allah accept your good deeds and bless your lawful earnings.')
             ->salutation('Jazakallah Khair, The Irshad Team');
     }

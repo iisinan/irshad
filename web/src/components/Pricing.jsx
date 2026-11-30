@@ -67,6 +67,7 @@ const Pricing = ({ isModal = false, onClose }) => {
   const currentPlanSlug = user?.tier?.slug ?? 'free';
   const hasPaid = user?.has_paid_subscription ?? false;
   const currentBillingCycle = user?.active_subscription?.billing_cycle ?? null;
+  const isRoleUnlimited = user?.role === 'admin' || user?.role === 'institution';
 
   const prices = useMemo(() => {
     const map = {
@@ -90,12 +91,14 @@ const Pricing = ({ isModal = false, onClose }) => {
 
   const isExactCurrentPlan = (slug) => {
     if (!user) return false;
+    if (isRoleUnlimited) return slug === 'max';
     if (slug === 'free') return currentPlanSlug === 'free' && !hasPaid;
     return currentPlanSlug === slug && hasPaid && Boolean(currentBillingCycle) && currentBillingCycle === billingCycle;
   };
 
   const getCtaLabel = (slug) => {
     if (loading) return 'Processing...';
+    if (isRoleUnlimited) return 'Included in your account';
     if (slug === 'free') {
       return hasPaid ? 'Downgrade to Free' : 'Get started';
     }
@@ -107,6 +110,11 @@ const Pricing = ({ isModal = false, onClose }) => {
   };
 
   const handleSubscribe = async (planSlug) => {
+    if (isRoleUnlimited) {
+      if (onClose) onClose();
+      navigate(user?.role === 'institution' ? '/institution' : '/portfolio');
+      return;
+    }
     if (planSlug === 'free') {
       if (hasPaid) {
         const ok = await customConfirm('Downgrade to Miftah (Free)? Your current paid subscription auto-renewal will be canceled and you will keep access until the end of your current billing period.');
@@ -339,7 +347,13 @@ const Pricing = ({ isModal = false, onClose }) => {
               </div>
 
               {isExactCurrentPlan('max')
-                ? <div className="pricing-current-pill pricing-current-pill--max">✓ Your current plan</div>
+                ? (
+                  <div className="pricing-current-pill pricing-current-pill--max">
+                    {isRoleUnlimited
+                      ? `✓ Included with ${user?.role === 'institution' ? 'Institutional' : 'Admin'} access`
+                      : '✓ Your current plan'}
+                  </div>
+                )
                 : <button type="button" onClick={() => handleSubscribe('max')} disabled={loading} className="hover-lift pricing-cta-btn pricing-cta-btn--max">{getCtaLabel('max')}</button>
               }
 

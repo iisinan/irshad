@@ -282,21 +282,23 @@ class SquadService
                 $renewsAt->addDays($creditDays);
             }
 
-            $hasReusableToken = !empty($tokenId);
+            $isRenewalUpdate = $lockedTx->type === 'renewal' && $existingSamePlan;
+            $effectiveToken = $tokenId ?: ($isRenewalUpdate ? $existingSamePlan->squad_token_id : null);
+            $hasReusableToken = !empty($effectiveToken);
             $subAttributes = [
                 'user_id'              => $lockedTx->user_id,
                 'plan_id'              => $lockedTx->plan_id,
                 'billing_cycle'        => $lockedTx->billing_cycle,
                 'gateway'              => 'squad',
-                'squad_token_id'       => $hasReusableToken ? $tokenId : null,
+                'squad_token_id'       => $effectiveToken,
                 'last_transaction_ref' => $lockedTx->transaction_ref,
-                'auto_renew'           => $hasReusableToken,
+                'auto_renew'           => $isRenewalUpdate ? (bool) ($existingSamePlan->auto_renew && $hasReusableToken) : $hasReusableToken,
                 'status'               => 'active',
                 'renews_at'            => $renewsAt,
                 'ends_at'              => null,
             ];
 
-            if ($lockedTx->type === 'renewal' && $existingSamePlan) {
+            if ($isRenewalUpdate) {
                 $existingSamePlan->update($subAttributes);
                 $sub = $existingSamePlan;
             } else {
