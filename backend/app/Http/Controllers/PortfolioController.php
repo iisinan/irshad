@@ -506,7 +506,7 @@ class PortfolioController extends Controller
             'mode' => 'nullable|in:merge,replace',
         ]);
 
-        $sym = strtoupper(trim($request->symbol));
+        $sym = $this->resolveSymbolAlias($request->symbol);
         $price = $request->filled('average_buy_price') ? (float) $request->average_buy_price : null;
         $name = !empty($request->name) ? trim($request->name) : $sym;
         $mode = $request->input('mode', 'merge');
@@ -678,7 +678,7 @@ class PortfolioController extends Controller
         $aggregatedUpserts = [];
 
         foreach ($request->holdings as $holdingData) {
-            $sym = strtoupper(trim($holdingData['symbol']));
+            $sym = $this->resolveSymbolAlias($holdingData['symbol']);
             $shares = (float) $holdingData['shares'];
             $price = isset($holdingData['average_buy_price']) && $holdingData['average_buy_price'] !== ''
                 ? (float) $holdingData['average_buy_price']
