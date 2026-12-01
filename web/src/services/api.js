@@ -119,27 +119,37 @@ export const resendVerification = async () => {
   return response.data;
 };
 
-export const fetchPortfolio = async () => {
-  const cacheKey = 'irshad_portfolio_cache';
+const PORTFOLIO_CACHE_KEY = 'irshad_portfolio_cache';
+
+export const clearPortfolioCache = async () => {
+  await localforage.removeItem(PORTFOLIO_CACHE_KEY);
+};
+
+export const fetchPortfolio = async (options = {}) => {
+  const forceRefresh = options?.forceRefresh === true;
   try {
     const response = await api.get('/portfolio');
-    await localforage.setItem(cacheKey, response.data);
+    await localforage.setItem(PORTFOLIO_CACHE_KEY, response.data);
     return response.data;
   } catch (error) {
-    // On failure, return cached data if available
-    const cached = await localforage.getItem(cacheKey);
-    if (cached) return cached;
+    // On failure, return cached data only if not explicitly bypassed after a mutation
+    if (!forceRefresh) {
+      const cached = await localforage.getItem(PORTFOLIO_CACHE_KEY);
+      if (cached) return cached;
+    }
     throw error;
   }
 };
 
 export const addHolding = async (data) => {
   const response = await api.post('/portfolio', data);
+  await clearPortfolioCache();
   return response.data;
 };
 
-export const addBulkHoldings = async (holdings) => {
-  const response = await api.post('/portfolio/bulk', { holdings });
+export const addBulkHoldings = async (holdings, mode = 'merge') => {
+  const response = await api.post('/portfolio/bulk', { holdings, mode });
+  await clearPortfolioCache();
   return response.data;
 };
 
@@ -158,6 +168,7 @@ export const parseStatement = async (file, password = '') => {
 
 export const removeHolding = async (id) => {
   const response = await api.delete(`/portfolio/${id}`);
+  await clearPortfolioCache();
   return response.data;
 };
 
@@ -168,6 +179,7 @@ export const linkBroker = async (brokerName) => {
 
 export const updateHolding = async (id, data) => {
   const response = await api.put(`/portfolio/${id}`, data);
+  await clearPortfolioCache();
   return response.data;
 };
 

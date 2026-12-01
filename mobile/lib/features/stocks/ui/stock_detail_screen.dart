@@ -792,18 +792,152 @@ class _StockDetailScreenState extends State<StockDetailScreen> with TickerProvid
               color: _isAlreadyFavorited ? statusColor : context.textDark, size: 22),
             onPressed: _isFavoriting ? null : _onFavorite,
           ),
-          IconButton(
-            tooltip: 'Add to Holdings',
-            icon: Icon(Icons.add_chart_rounded, color: statusColor, size: 22),
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => AddHoldingBottomSheet(
-                  preSelectedSymbol: _currentStock['symbol'],
-                  preSelectedPrice: num.tryParse(_currentStock['latest_price']?.toString() ?? '0')?.toDouble(),
+          Consumer<PortfolioProvider>(
+            builder: (ctx, portfolioProvider, _) {
+              final symUpper = (_currentStock['symbol'] ?? '').toString().trim().toUpperCase();
+              dynamic matchingHolding;
+              for (final h in portfolioProvider.holdings) {
+                if ((h['symbol'] ?? '').toString().trim().toUpperCase() == symUpper) {
+                  matchingHolding = h;
+                  break;
+                }
+              }
+              final bool isHolding = matchingHolding != null;
+
+              return IconButton(
+                tooltip: isHolding ? 'In Portfolio — Manage Holding' : 'Add to Holdings',
+                icon: Icon(
+                  isHolding ? Icons.check_circle_rounded : Icons.add_chart_rounded,
+                  color: statusColor,
+                  size: 22,
                 ),
+                onPressed: () {
+                  if (GuestGate.isGuest(context)) {
+                    GuestGate.showAuthPrompt(
+                      context,
+                      title: 'Create a Free Account',
+                      message: 'Create a free account or sign in to add holdings and track your halal portfolio.',
+                    );
+                    return;
+                  }
+
+                  final double? latestBuyPrice =
+                      num.tryParse(_currentStock['latest_price']?.toString() ?? '0')?.toDouble();
+
+                  if (!isHolding) {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => AddHoldingBottomSheet(
+                        preSelectedSymbol: _currentStock['symbol'],
+                        preSelectedPrice: latestBuyPrice,
+                      ),
+                    );
+                    return;
+                  }
+
+                  final int? holdingId = int.tryParse(matchingHolding['id']?.toString() ?? '');
+                  final String sharesLabel = matchingHolding['shares']?.toString() ?? '0';
+
+                  showModalBottomSheet(
+                    context: context,
+                    backgroundColor: context.bg,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                    builder: (sheetCtx) => SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$symUpper in Your Portfolio',
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: context.textDark),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Currently holding $sharesLabel shares',
+                              style: TextStyle(fontSize: 13, color: context.textMuted, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 16),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: CircleAvatar(
+                                backgroundColor: context.primary.withOpacity(0.1),
+                                child: Icon(Icons.add_rounded, color: context.primary),
+                              ),
+                              title: Text('Add More Shares', style: TextStyle(fontWeight: FontWeight.w800, color: context.textDark)),
+                              subtitle: Text('Accumulate shares & recalculate weighted average price', style: TextStyle(fontSize: 12, color: context.textMuted)),
+                              onTap: () {
+                                Navigator.pop(sheetCtx);
+                                showModalBottomSheet(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (_) => AddHoldingBottomSheet(
+                                    preSelectedSymbol: _currentStock['symbol'],
+                                    preSelectedPrice: latestBuyPrice,
+                                  ),
+                                );
+                              },
+                            ),
+                            if (holdingId != null)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundColor: context.haram.withOpacity(0.1),
+                                  child: Icon(Icons.delete_outline_rounded, color: context.haram),
+                                ),
+                                title: Text('Remove from Holdings', style: TextStyle(fontWeight: FontWeight.w800, color: context.haram)),
+                                subtitle: Text('Delete $symUpper from your portfolio', style: TextStyle(fontSize: 12, color: context.textMuted)),
+                                onTap: () async {
+                                  Navigator.pop(sheetCtx);
+                                  final bool? confirm = await showDialog<bool>(
+                                    context: context,
+                                    builder: (dlgCtx) => AlertDialog(
+                                      backgroundColor: context.bg,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                      title: Text('Remove $symUpper?', style: TextStyle(fontWeight: FontWeight.w900, color: context.textDark)),
+                                      content: Text(
+                                        'Are you sure you want to remove $symUpper from your portfolio?',
+                                        style: TextStyle(color: context.textMuted),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(dlgCtx, false),
+                                          child: Text('Cancel', style: TextStyle(color: context.textDark, fontWeight: FontWeight.w700)),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(dlgCtx, true),
+                                          child: Text('Remove', style: TextStyle(color: context.haram, fontWeight: FontWeight.w800)),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirm != true || !mounted) return;
+                                  final ok = await portfolioProvider.deleteHolding(holdingId);
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        ok
+                                            ? '$symUpper removed from portfolio'
+                                            : (portfolioProvider.error ?? 'Failed to remove $symUpper'),
+                                      ),
+                                      backgroundColor: ok ? context.primary : context.haram,
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               );
             },
           ),

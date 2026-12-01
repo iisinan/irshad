@@ -141,13 +141,15 @@ function ZakatConfirmation({ purchaseDate, onDone }) {
 const ZAKAT_DATE_KEY = 'irshad_zakat_hawl_date';
 const ZAKAT_ASKED_KEY = 'irshad_zakat_date_asked';
 
-export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLinked, initialTab, initialSymbol, initialPrice, onUpgrade }) {
+const getTodayIso = () => new Date().toISOString().split('T')[0];
+
+export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLinked, initialTab, initialSymbol, initialPrice, existingSymbols = [], onUpgrade }) {
   const { user } = useAuth();
   const tierSlug = user?.tier?.slug || 'free';
   const canUseStatements = Boolean(user?.tier?.features?.statements ?? (tierSlug !== 'free'));
   const canUseZakat = Boolean(user?.tier?.features?.zakat_calc ?? (tierSlug !== 'free'));
   const [tab, setTab] = useState(initialTab === 'import' && !canUseStatements ? 'manual' : (initialTab || 'manual'));
-  const [rows, setRows] = useState([{ id: Date.now(), sym: initialSymbol || '', sh: '', pr: initialPrice || '', date: '' }]);
+  const [rows, setRows] = useState([{ id: Date.now(), sym: initialSymbol || '', sh: '', pr: initialPrice || '', date: getTodayIso() }]);
   const [activeRowId, setActiveRowId] = useState(null);
   const [allStocks, setAllStocks] = useState([]);
   const [filteredStocks, setFilteredStocks] = useState([]);
@@ -202,7 +204,7 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
     setActiveRowId(null);
   };
 
-  const addRow = () => setRows(prev => [...prev, { id: Date.now(), sym: '', sh: '', pr: '', date: '' }]);
+  const addRow = () => setRows(prev => [...prev, { id: Date.now(), sym: '', sh: '', pr: '', date: getTodayIso() }]);
   const removeRow = (id) => setRows(prev => prev.length > 1 ? prev.filter(r => r.id !== id) : prev);
 
   const totalCost = rows.reduce((acc, r) => acc + ((Number(r.sh) || 0) * (Number(r.pr) || 0)), 0);
@@ -250,28 +252,28 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
 
   const submit = async (e) => {
     e.preventDefault();
+    const today = getTodayIso();
 
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      if (r.sym || r.sh || r.pr || r.date) {
+      if (r.sym || r.sh || r.pr) {
         if (!r.sym) { await customAlert(`Holding #${i + 1}: Ticker symbol cannot be empty.`); return; }
         if (!r.sh || Number(r.sh) <= 0) { await customAlert(`Holding #${i + 1}: Please enter a valid number of shares.`); return; }
-        if (!r.pr || Number(r.pr) < 0) { await customAlert(`Holding #${i + 1}: Please enter a valid average price.`); return; }
-        if (!r.date) { await customAlert(`Holding #${i + 1}: Purchase date is required.`); return; }
+        if (r.pr === '' || r.pr === null || Number(r.pr) < 0) { await customAlert(`Holding #${i + 1}: Please enter a valid average price.`); return; }
       }
     }
 
-    const validRows = rows.filter(r => r.sym && r.sh && r.pr && r.date);
+    const validRows = rows.filter(r => r.sym && r.sh && r.pr !== '' && r.pr !== null);
     if (validRows.length === 0) {
-      await customAlert('Please fill out at least one complete holding row (Ticker, Shares, Avg Price, Date).');
+      await customAlert('Please fill out at least one complete holding row (Ticker, Shares, Avg Price).');
       return;
     }
 
     const holdings = validRows.map(r => ({
-      symbol: r.sym.toUpperCase(),
+      symbol: r.sym.trim().toUpperCase(),
       shares: Number(r.sh),
       average_buy_price: Number(r.pr),
-      purchase_date: r.date,
+      purchase_date: r.date || today,
     }));
 
     await handleSaveHoldings(holdings);
@@ -413,6 +415,7 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
   };
 
   const submitImport = async () => {
+    const today = getTodayIso();
     for (let i = 0; i < importHoldings.length; i++) {
       const h = importHoldings[i];
       const ticker = (h.symbol || h.sym || '').trim();
@@ -421,8 +424,6 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
       if (!sharesNum || sharesNum <= 0) { await customAlert(`Holding #${i + 1} (${ticker}): Please enter valid shares.`); return; }
       const priceNum = Number(h.pr || h.average_buy_price);
       if (isNaN(priceNum) || priceNum < 0) { await customAlert(`Holding #${i + 1} (${ticker}): Price cannot be negative.`); return; }
-      const dt = h.date || h.purchase_date;
-      if (!dt) { await customAlert(`Holding #${i + 1} (${ticker}): Purchase date is required.`); return; }
     }
 
     const payload = importHoldings.map(h => ({
@@ -430,7 +431,7 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
       name: h.company_name || h.name || (h.symbol || h.sym).trim().toUpperCase(),
       shares: Number(h.sh || h.shares),
       average_buy_price: Number(h.pr || h.average_buy_price) || 0,
-      purchase_date: h.date || h.purchase_date,
+      purchase_date: h.date || h.purchase_date || today,
     }));
 
     await handleSaveHoldings(payload);
@@ -622,8 +623,15 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
                   {rows.map((row, index) => (
                     <div key={row.id} className="holding-row-card" style={{ background: 'var(--bg)', padding: '24px', borderRadius: '16px', marginBottom: '24px', border: '1px solid var(--border)', position: 'relative' }}>
                       {/* Row Header & Delete */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>HOLDING #{index + 1}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', gap: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>HOLDING #{index + 1}</div>
+                          {row.sym && existingSymbols.map(s => String(s).toUpperCase()).includes(row.sym.trim().toUpperCase()) && (
+                            <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: 'rgba(69, 165, 138, 0.12)', color: 'var(--primary)' }}>
+                              Already owned · will add to position
+                            </span>
+                          )}
+                        </div>
                         {rows.length > 1 && (
                           <button type="button" onClick={() => removeRow(row.id)} style={{ background: 'none', border: 'none', padding: '4px', color: 'var(--non-compliant)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.6, transition: 'opacity 0.2s' }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0.6}>
                             <Trash2 size={16} />

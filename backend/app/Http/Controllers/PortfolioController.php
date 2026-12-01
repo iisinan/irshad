@@ -19,6 +19,14 @@ class PortfolioController extends Controller
 {
     use ApiResponder;
 
+    private function resolveSymbolAlias(string $symbol): string
+    {
+        return match (strtoupper(trim($symbol))) {
+            'DANGOREF', 'DPRP' => 'DANGREF',
+            default => strtoupper(trim($symbol)),
+        };
+    }
+
     /**
      * Get the user's portfolio holdings and calculate overall health.
      */
@@ -52,6 +60,24 @@ class PortfolioController extends Controller
             $portfolioData = $holdings->map(function ($holding) use ($userId, $exchangeRate) {
                 try {
                     $company = $holding->company;
+                    $canonicalSymbol = $this->resolveSymbolAlias((string) $holding->symbol);
+                    if ($canonicalSymbol !== strtoupper((string) $holding->symbol)) {
+                        $canonicalCompany = Company::with([
+                            'financials:id,company_id,total_revenue,interest_income',
+                            'aaoifiScreening',
+                            'latestDividend',
+                            'dividends' => function ($query) {
+                                $query->whereIn('status', ['paid', 'upcoming', 'declared'])
+                                    ->where(function ($q) {
+                                        $q->where('pay_date', '>=', now()->subMonths(12))
+                                          ->orWhereNull('pay_date');
+                                    });
+                            },
+                        ])->where('symbol', $canonicalSymbol)->first();
+                        if ($canonicalCompany) {
+                            $company = $canonicalCompany;
+                        }
+                    }
                     $currentPrice = (float) ($company?->latest_price ?? 0);
                     if ($currentPrice <= 0 && (float) ($holding->average_buy_price ?? 0) > 0) {
                         $currentPrice = (float) $holding->average_buy_price;
@@ -424,7 +450,50 @@ class PortfolioController extends Controller
     }
 
     /**
-     * Add or update a holding.
+     * Merge added shares/cost basis with an existing holding unless replace mode is requested.
+     */
+    private function resolveMergedHoldingValues(?Holding $existing, float $addedShares, ?float $addedPrice, $addedDate, string $mode = 'merge'): array
+    {
+        $cleanAddedPrice = ($addedPrice !== null && $addedPrice > 0) ? round($addedPrice, 4) : null;
+        $cleanAddedDate = $addedDate instanceof \Carbon\CarbonInterface
+            ? $addedDate->toDateString()
+            : ($addedDate ? (string) $addedDate : null);
+
+        if (!$existing || $mode === 'replace') {
+            return [
+                'shares' => $addedShares,
+                'average_buy_price' => $cleanAddedPrice,
+                'purchase_date' => $cleanAddedDate,
+            ];
+        }
+
+        $existingShares = (float) $existing->shares;
+        $existingPrice = $existing->average_buy_price !== null && (float) $existing->average_buy_price > 0
+            ? (float) $existing->average_buy_price
+            : null;
+        $totalShares = $existingShares + $addedShares;
+
+        if ($existingPrice !== null && $cleanAddedPrice !== null && $totalShares > 0) {
+            $mergedPrice = round((($existingShares * $existingPrice) + ($addedShares * $cleanAddedPrice)) / $totalShares, 4);
+        } elseif ($cleanAddedPrice !== null) {
+            $mergedPrice = $cleanAddedPrice;
+        } else {
+            $mergedPrice = $existingPrice;
+        }
+
+        $existingDate = $existing->purchase_date instanceof \Carbon\CarbonInterface
+            ? $existing->purchase_date->toDateString()
+            : ($existing->purchase_date ? (string) $existing->purchase_date : null);
+
+        return [
+            'shares' => $totalShares,
+            'average_buy_price' => $mergedPrice,
+            'purchase_date' => $existingDate ?? $cleanAddedDate,
+        ];
+    }
+
+    /**
+     * Add or accumulate a holding.
      */
     public function store(Request $request): JsonResponse
     {
@@ -434,21 +503,23 @@ class PortfolioController extends Controller
             'shares' => 'required|numeric|min:0.0001',
             'average_buy_price' => 'nullable|numeric|min:0',
             'purchase_date' => 'nullable|date',
+            'mode' => 'nullable|in:merge,replace',
         ]);
 
         $sym = strtoupper(trim($request->symbol));
-        $price = $request->has('average_buy_price') ? (float) $request->average_buy_price : 0.0;
+        $price = $request->filled('average_buy_price') ? (float) $request->average_buy_price : null;
         $name = !empty($request->name) ? trim($request->name) : $sym;
+        $mode = $request->input('mode', 'merge');
 
         // Ensure company exists in companies table
         $company = Company::where('symbol', $sym)->first();
         if (!$company) {
-            Company::create([
+            $company = Company::create([
                 'symbol' => $sym,
                 'name' => $name,
                 'sector' => 'Equities',
                 'current_status' => 'doubtful',
-                'latest_price' => $price,
+                'latest_price' => $price ?? 0.0,
                 'activity_reason' => 'User-added holding; pending compliance verification.',
                 'is_active' => true,
                 'is_sec_registered' => false,
@@ -458,8 +529,8 @@ class PortfolioController extends Controller
 
         // Limit Check
         $user = Auth::user();
-        $exists = Holding::where('user_id', Auth::id())->where('symbol', $sym)->exists();
-        if (!$exists && !\App\Services\SubscriptionService::canAddPortfolio($user)) {
+        $existingHolding = Holding::where('user_id', Auth::id())->where('symbol', $sym)->first();
+        if (!$existingHolding && !\App\Services\SubscriptionService::canAddPortfolio($user)) {
             $limit = $user->tier->features['portfolio_limit'] ?? 3;
             return response()->json([
                 'error' => 'Upgrade Required',
@@ -471,14 +542,15 @@ class PortfolioController extends Controller
             ], 403);
         }
 
-        $holdingData = [
-            'shares' => $request->shares,
-            'average_buy_price' => $request->average_buy_price,
-            'purchase_date' => $request->purchase_date ?? now(),
-        ];
+        $holdingData = $this->resolveMergedHoldingValues(
+            $existingHolding,
+            (float) $request->shares,
+            $price,
+            $request->purchase_date ?? now()->toDateString(),
+            $mode
+        );
 
-        if ($company && in_array(strtolower($company->current_status ?? ''), ['non-compliant', 'non_compliant', 'non-halal', 'non_halal'])) {
-            $existingHolding = Holding::where('user_id', Auth::id())->where('symbol', $sym)->first();
+        if ($company && in_array(strtolower($company->current_status ?? ''), ['non-compliant', 'non_compliant', 'non-halal', 'non_halal'], true)) {
             if (!$existingHolding || !$existingHolding->grace_period_ends_at) {
                 $holdingData['grace_period_ends_at'] = now()->addDays(90);
                 $holdingData['grace_period_notified'] = false;
@@ -504,6 +576,7 @@ class PortfolioController extends Controller
             'symbol' => 'nullable|string',
             'shares' => 'required|numeric|min:0',
             'average_buy_price' => 'required|numeric|min:0',
+            'purchase_date' => 'nullable|date',
         ]);
 
         $holding = Holding::where('user_id', Auth::id())->where('id', $id)->first();
@@ -516,8 +589,21 @@ class PortfolioController extends Controller
             'shares' => $request->shares,
             'average_buy_price' => $request->average_buy_price,
         ];
-        if ($request->has('symbol') && !empty($request->symbol)) {
-            $updateData['symbol'] = strtoupper($request->symbol);
+        if ($request->filled('symbol')) {
+            $newSymbol = strtoupper(trim($request->symbol));
+            if ($newSymbol !== $holding->symbol) {
+                $duplicate = Holding::where('user_id', Auth::id())
+                    ->where('symbol', $newSymbol)
+                    ->where('id', '!=', $holding->id)
+                    ->exists();
+                if ($duplicate) {
+                    return $this->error("You already have a holding for {$newSymbol}. Edit that holding directly instead.", 422);
+                }
+            }
+            $updateData['symbol'] = $newSymbol;
+        }
+        if ($request->has('purchase_date')) {
+            $updateData['purchase_date'] = $request->purchase_date;
         }
 
         $holding->update($updateData);
@@ -546,12 +632,13 @@ class PortfolioController extends Controller
     }
 
     /**
-     * Bulk add or update holdings.
+     * Bulk add or accumulate holdings.
      */
     public function bulkStore(Request $request): JsonResponse
     {
         $request->validate([
-            'holdings' => 'required|array',
+            'mode' => 'nullable|in:merge,replace',
+            'holdings' => 'required|array|min:1',
             'holdings.*.symbol' => 'required|string',
             'holdings.*.name' => 'nullable|string',
             'holdings.*.shares' => 'required|numeric|min:0.0001',
@@ -560,6 +647,7 @@ class PortfolioController extends Controller
         ]);
 
         $userId = Auth::id();
+        $mode = $request->input('mode', 'merge');
         
         // Limit Check
         $limit = Auth::user()->tier->features['portfolio_limit'] ?? 0;
@@ -587,12 +675,14 @@ class PortfolioController extends Controller
             ->get()
             ->keyBy('symbol');
 
-        $upsertData = [];
+        $aggregatedUpserts = [];
 
         foreach ($request->holdings as $holdingData) {
             $sym = strtoupper(trim($holdingData['symbol']));
             $shares = (float) $holdingData['shares'];
-            $price = isset($holdingData['average_buy_price']) ? (float) $holdingData['average_buy_price'] : 0.0;
+            $price = isset($holdingData['average_buy_price']) && $holdingData['average_buy_price'] !== ''
+                ? (float) $holdingData['average_buy_price']
+                : null;
             $name = !empty($holdingData['name']) ? trim($holdingData['name']) : $sym;
 
             // Ensure company exists in companies table so holding is cleanly linked and displayed
@@ -603,7 +693,7 @@ class PortfolioController extends Controller
                     'name' => $name,
                     'sector' => 'Equities',
                     'current_status' => 'doubtful',
-                    'latest_price' => $price,
+                    'latest_price' => $price ?? 0.0,
                     'activity_reason' => 'User-added / statement imported holding; pending compliance verification.',
                     'is_active' => true,
                     'is_sec_registered' => false,
@@ -612,6 +702,14 @@ class PortfolioController extends Controller
             }
 
             $existing = $existingHoldings->get($sym);
+            $merged = $this->resolveMergedHoldingValues(
+                $existing,
+                $shares,
+                $price,
+                $holdingData['purchase_date'] ?? null,
+                $mode
+            );
+
             $isNonCompliant = in_array(strtolower((string) $company->current_status), ['non_halal', 'non-halal', 'non-compliant', 'non_compliant'], true);
             $gracePeriodEndsAt = $existing?->grace_period_ends_at;
             $gracePeriodNotified = (bool) ($existing?->grace_period_notified ?? false);
@@ -623,22 +721,28 @@ class PortfolioController extends Controller
                 $gracePeriodNotified = false;
             }
 
-            $upsertData[] = [
+            $row = [
                 'user_id' => $userId,
                 'symbol' => $sym,
-                'shares' => $shares,
-                'average_buy_price' => $price > 0 ? $price : null,
-                'purchase_date' => $holdingData['purchase_date'] ?? null,
+                'shares' => $merged['shares'],
+                'average_buy_price' => $merged['average_buy_price'],
+                'purchase_date' => $merged['purchase_date'],
                 'grace_period_ends_at' => $gracePeriodEndsAt,
                 'grace_period_notified' => $gracePeriodNotified,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
+
+            $aggregatedUpserts[$sym] = $row;
+
+            // Keep in-memory state updated so duplicate symbols within the same batch also accumulate
+            $virtual = new Holding($row);
+            $existingHoldings->put($sym, $virtual);
         }
 
         // Upsert by user_id and symbol
         Holding::upsert(
-            $upsertData,
+            array_values($aggregatedUpserts),
             ['user_id', 'symbol'], // Unique keys
             ['shares', 'average_buy_price', 'purchase_date', 'grace_period_ends_at', 'grace_period_notified', 'updated_at'] // Columns to update if exists
         );

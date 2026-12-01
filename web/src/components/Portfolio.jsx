@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { fetchPortfolio, removeHolding } from '../services/api';
 import { toastError, toastSuccess } from '../utils/toast';
 import { customConfirm } from '../utils/confirm';
@@ -58,6 +59,7 @@ function Skeleton() {
 /* ─── Main Hub ─────────────────────────────────────────────── */
 export default function Portfolio() {
   const { user, setUser } = useAuth();
+  const queryClient = useQueryClient();
   
   // Try to hydrate from localforage cache for instant render
   const [data, setData] = useState(null);
@@ -124,7 +126,7 @@ export default function Portfolio() {
     window.history.replaceState(null, '', `#${tabId}`);
   };
 
-  const loadData = async (silent = false) => {
+  const loadData = async (silent = false, forceRefresh = false) => {
     if (!data && !silent) setLoading(true);
     if (!silent) setError(null);
     
@@ -133,7 +135,7 @@ export default function Portfolio() {
       const api = (await import('../services/api')).default;
 
       const [portfolioRes, newsRes, resourcesRes, marketRes] = await Promise.allSettled([
-        fetchPortfolio(),
+        fetchPortfolio({ forceRefresh }),
         fetchUpdatesNews(),
         api.get('/resources'),
         fetchNgxStocks(),
@@ -176,6 +178,11 @@ export default function Portfolio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  const handleRefreshPortfolio = async (silent = false) => {
+    await queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+    return loadData(silent, true);
+  };
+
   const handleOpenAddModal = (mode = true) => {
     const tierSlug = user?.tier?.slug || 'free';
     const limit = user?.tier?.features?.portfolio_limit ?? (tierSlug === 'free' ? 3 : tierSlug === 'pro' ? 7 : -1);
@@ -193,7 +200,8 @@ export default function Portfolio() {
       const { addBulkHoldings } = await import('../services/api');
       await addBulkHoldings(payload);
       setActiveFilter('all');
-      loadData();
+      await queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      await loadData(false, true);
       toastSuccess('Holdings added to portfolio');
       return true;
     } catch (err) {
@@ -215,10 +223,15 @@ export default function Portfolio() {
     if (!isConfirmed) return;
     try {
       await removeHolding(id);
-      loadData();
+      setData(prev => {
+        if (!prev?.holdings) return prev;
+        return { ...prev, holdings: prev.holdings.filter(h => h.id !== id) };
+      });
+      await queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      await loadData(true, true);
       toastSuccess('Holding removed');
     } catch (err) {
-      toastError(err?.message || 'Failed to remove holding');
+      toastError(err?.response?.data?.message || err?.message || 'Failed to remove holding');
     }
   };
 
@@ -400,10 +413,11 @@ export default function Portfolio() {
         <AddHoldingModal 
           initialTab={typeof showAddModal === 'string' ? showAddModal : 'manual'}
           initialSymbol={initialHoldingSymbol}
+          existingSymbols={(data?.holdings || []).map(h => h.symbol)}
           onClose={() => setShowAddModal(false)} 
           onAdd={handleAdd} 
           isAdding={isAdding} 
-          onBrokerLinked={() => loadData(true)} // instantly reload when broker seeded
+          onBrokerLinked={() => handleRefreshPortfolio(true)} // instantly reload when broker seeded
           onUpgrade={() => { setShowAddModal(false); setShowUpgradeModal(true); }}
         />
       )}
@@ -421,7 +435,7 @@ export default function Portfolio() {
                 data={data}
                 setShowAddModal={handleOpenAddModal}
                 handleDelete={handleDelete}
-                refreshData={loadData}
+                refreshData={handleRefreshPortfolio}
                 activeFilter={activeFilter}
                 setActiveFilter={setActiveFilter}
                 onUpgrade={() => setShowUpgradeModal(true)}

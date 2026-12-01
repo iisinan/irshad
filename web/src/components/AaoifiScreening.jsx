@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -272,6 +272,7 @@ const AaoifiScreening = () => {
   });
   const hasAlert = Array.isArray(watchlistRes) ? watchlistRes.some(w => w.symbol?.toLowerCase() === symbol?.toLowerCase()) : false;
 
+  const queryClient = useQueryClient();
   const { data: portfolioRes, refetch: refetchPortfolio } = useQuery({
     queryKey: ['portfolio'],
     queryFn: fetchPortfolio,
@@ -325,7 +326,8 @@ const AaoifiScreening = () => {
       const { addBulkHoldings } = await import('../services/api');
       await addBulkHoldings(payload);
       toastSuccess('Holdings added to portfolio');
-      refetchPortfolio();
+      await queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      await refetchPortfolio();
       return true;
     } catch (err) {
       if (err?.response?.status === 403 || err?.response?.data?.upgrade_required) {
@@ -349,7 +351,8 @@ const AaoifiScreening = () => {
         await removeHolding(holding.id);
       }
       toastSuccess(`${symbol} removed from portfolio`);
-      refetchPortfolio();
+      await queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      await refetchPortfolio();
     } catch (err) {
       toastError(err?.message || `Failed to remove ${symbol}`);
     } finally {
@@ -765,10 +768,34 @@ const AaoifiScreening = () => {
             <button className="hover-lift" onClick={handleSetAlert} disabled={alertLoading} style={{ display:'flex',alignItems:'center',gap:6,padding:'8px 16px',background: hasAlert ? 'var(--primary-50)' : 'var(--bg)',border:'1px solid ' + (hasAlert ? 'var(--primary)' : 'var(--border)'),borderRadius:12,cursor:alertLoading ? 'not-allowed' : 'pointer',fontWeight:700,color: hasAlert ? 'var(--primary)' : 'var(--text-dark)',fontSize:'0.8rem',boxShadow: hasAlert ? '0 4px 12px var(--primary-50)' : 'var(--shadow-sm)', opacity: alertLoading ? 0.7 : 1 }}>
               <Bell size={15} fill={hasAlert ? "currentColor" : "none"}/> {alertLoading ? 'Updating...' : (hasAlert ? 'Alert Set' : 'Set Alert')}
             </button>
-            <button className="hover-lift" onClick={() => hasBought ? handleDeleteHolding() : setShowAddHolding(true)} style={{ display:'flex',alignItems:'center',gap:6,padding:'8px 16px',background: hasBought ? 'rgba(6, 78, 59, 0.05)' : 'var(--bg)',border: hasBought ? '1px solid var(--primary)' : '1px solid var(--border)',borderRadius:12,cursor:'pointer',fontWeight:700,color: hasBought ? 'var(--primary)' : 'var(--text-dark)',fontSize:'0.8rem',boxShadow: hasBought ? 'none' : 'var(--shadow-sm)' }}>
-              {hasBought ? <CheckCircle size={15} color="var(--primary)"/> : <Plus size={15}/>} 
-              {hasBought ? 'Added to holdings' : 'Add to holdings'}
-            </button>
+            {hasBought ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  className="hover-lift"
+                  onClick={() => setShowAddHolding(true)}
+                  title="Add more shares to this holding"
+                  style={{ display:'flex',alignItems:'center',gap:6,padding:'8px 14px',background:'rgba(6, 78, 59, 0.05)',border:'1px solid var(--primary)',borderRadius:12,cursor:'pointer',fontWeight:700,color:'var(--primary)',fontSize:'0.8rem' }}
+                >
+                  <CheckCircle size={15} color="var(--primary)"/>
+                  <span>In Holdings ({Number(currentHolding?.shares || 0).toLocaleString()} sh)</span>
+                  <Plus size={14} style={{ opacity: 0.75 }} />
+                </button>
+                <button
+                  className="hover-lift"
+                  onClick={handleDeleteHolding}
+                  disabled={alertLoading}
+                  aria-label={`Remove ${symbol} from holdings`}
+                  title={`Remove ${symbol} from portfolio`}
+                  style={{ display:'flex',alignItems:'center',justifyContent:'center',padding:'8px 10px',background:'var(--bg)',border:'1px solid var(--border)',borderRadius:12,cursor:alertLoading ? 'not-allowed' : 'pointer',color:'var(--non-compliant)',boxShadow:'var(--shadow-sm)',opacity:alertLoading ? 0.6 : 1 }}
+                >
+                  <Trash2 size={15}/>
+                </button>
+              </div>
+            ) : (
+              <button className="hover-lift" onClick={() => setShowAddHolding(true)} style={{ display:'flex',alignItems:'center',gap:6,padding:'8px 16px',background:'var(--bg)',border:'1px solid var(--border)',borderRadius:12,cursor:'pointer',fontWeight:700,color:'var(--text-dark)',fontSize:'0.8rem',boxShadow:'var(--shadow-sm)' }}>
+                <Plus size={15}/> Add to holdings
+              </button>
+            )}
             {user?.role==='admin'&&(<button className="hover-lift" onClick={openOverride} style={{ display:'flex',alignItems:'center',gap:6,padding:'8px 16px',background:'var(--primary)',border:'none',borderRadius:12,cursor:'pointer',fontWeight:800,color:'#fff',fontSize:'0.8rem',transition:'all 0.25s',boxShadow:'0 4px 12px rgba(69, 165, 138,0.3)' }}>
               <ShieldCheck size={15}/> Edit Data
             </button>)}
@@ -1231,6 +1258,7 @@ const AaoifiScreening = () => {
           initialTab="manual"
           initialSymbol={symbol}
           initialPrice={stock?.latest_price}
+          existingSymbols={(portfolioRes?.data?.holdings || []).map(h => h.symbol)}
           onUpgrade={() => { setShowAddHolding(false); setShowUpgradeModal(true); }}
         />
       )}

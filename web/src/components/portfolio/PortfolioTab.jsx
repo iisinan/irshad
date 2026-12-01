@@ -60,7 +60,7 @@ function EditHoldingModal({ holding, onClose, onSuccess }) {
       return;
     }
     try { setLoading(true); await updateHolding(holding.id, { shares: +sh, average_buy_price: +pr }); onSuccess(); toastSuccess('Holding updated'); }
-    catch (err) { toastError(err?.message || 'Failed to update holding'); }
+    catch (err) { toastError(err?.response?.data?.message || err?.message || 'Failed to update holding'); }
     finally { setLoading(false); }
   };
   return createPortal(
@@ -112,7 +112,7 @@ function EditHoldingModal({ holding, onClose, onSuccess }) {
             </div>
             <div style={{ display:'flex', gap:'12px' }}>
               <button type="button" onClick={onClose} style={{ flex:1, padding:'14px', borderRadius:'14px', background: 'var(--bg)', border:'2px solid var(--border)', fontWeight:800, fontSize: '0.79rem', cursor:'pointer', color:'var(--text-dark)', transition: 'background 0.2s' }} onMouseEnter={e => e.currentTarget.style.background='var(--bg-section)'} onMouseLeave={e => e.currentTarget.style.background='var(--bg)'}>Cancel</button>
-              <button type="submit" disabled={loading} style={{ flex:1.5, padding:'14px', borderRadius:'14px', background:'var(--gold-grad)', color:'var(--bg)', border:'none', fontWeight:800, fontSize: '0.79rem', cursor:loading?'not-allowed':'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:'8px', boxShadow:'0 8px 24px rgba(209, 165, 98,0.3)', transition: 'transform 0.2s' }} onMouseEnter={e => e.currentTarget.style.transform='translateY(-2px)'} onMouseLeave={e => e.currentTarget.style.transform='none'}>
+              <button type="submit" disabled={loading} style={{ flex:1.5, padding:'14px', borderRadius:'14px', background:'var(--gold-grad)', color:'#FFFFFF', border:'none', fontWeight:800, fontSize: '0.79rem', cursor:loading?'not-allowed':'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:'8px', boxShadow:'0 8px 24px rgba(209, 165, 98,0.3)', transition: 'transform 0.2s' }} onMouseEnter={e => e.currentTarget.style.transform='translateY(-2px)'} onMouseLeave={e => e.currentTarget.style.transform='none'}>
                 {loading ? <div className="spinner" style={{ width:'16px', height:'16px', borderTopColor:'white' }}/> : 'Save Changes'}
               </button>
             </div>
@@ -177,11 +177,23 @@ function HoldingRow({ holding, onDelete, onEdit, hasBeenPurified, driftTrackingE
           </button>
         )
       )}
-      <button onClick={() => onEdit(holding)} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-muted)', padding: '5px', borderRadius: '6px', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-        <Edit2 size={11}/>
+      <button
+        type="button"
+        onClick={() => onEdit(holding)}
+        aria-label={`Edit ${holding.symbol} holding`}
+        title={`Edit ${holding.symbol}`}
+        style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-muted)', padding: '6px', borderRadius: '6px', display: 'flex', alignItems: 'center', cursor: 'pointer' }}
+      >
+        <Edit2 size={12}/>
       </button>
-      <button onClick={() => onDelete(holding.id)} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--non-compliant)', padding: '5px', borderRadius: '6px', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-        <Trash2 size={11}/>
+      <button
+        type="button"
+        onClick={() => onDelete(holding.id)}
+        aria-label={`Delete ${holding.symbol} holding`}
+        title={`Remove ${holding.symbol} from portfolio`}
+        style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--non-compliant)', padding: '6px', borderRadius: '6px', display: 'flex', alignItems: 'center', cursor: 'pointer' }}
+      >
+        <Trash2 size={12}/>
       </button>
     </div>
   );
@@ -562,12 +574,12 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
               <Wallet size={36} color="var(--primary)"/>
             </div>
             <div style={{ fontSize: '1.23rem', fontWeight:900, color:'var(--text-dark)', marginBottom:'12px', letterSpacing:'-0.5px' }}>
-              {data.length === 0 ? 'Your Portfolio is Empty' : `No ${activeFilter === 'purify' ? 'purification' : (activeFilter === 'halal' ? 'compliant' : (activeFilter === 'nonhalal' ? 'non-compliant' : (activeFilter === 'all' ? 'matching' : activeFilter)))} holdings found`}
+              {holdings.length === 0 ? 'Your Portfolio is Empty' : `No ${activeFilter === 'purify' ? 'purification' : (activeFilter === 'halal' ? 'compliant' : (activeFilter === 'nonhalal' ? 'non-compliant' : (activeFilter === 'all' ? 'matching' : activeFilter)))} holdings found`}
             </div>
             <p style={{ color:'var(--text-muted)', marginBottom:'32px', maxWidth:'400px', margin:'0 auto 32px', lineHeight:1.6, fontSize: '0.84rem' }}>
-              {data.length === 0 ? 'Start tracking your investments and ensure they align with Islamic financial principles.' : 'Try adjusting your filters to view other assets.'}
+              {holdings.length === 0 ? 'Start tracking your investments and ensure they align with Islamic financial principles.' : 'Try adjusting your filters to view other assets.'}
             </p>
-            {data.length === 0 && (
+            {holdings.length === 0 && (
               <button onClick={() => setShowAddModal(true)} style={{ display:'inline-flex', alignItems:'center', gap:'8px', padding:'14px 28px', borderRadius:'14px', background:'var(--primary)', color:'#FFFFFF', border:'none', fontWeight:800, fontSize: '0.84rem', cursor:'pointer', boxShadow:'var(--shadow-sm)', transition:'all 0.2s' }} onMouseEnter={e => { e.currentTarget.style.transform='translateY(-2px)'; e.currentTarget.style.boxShadow='0 8px 24px rgba(69, 165, 138, 0.3)'; }} onMouseLeave={e => { e.currentTarget.style.transform='none'; e.currentTarget.style.boxShadow='var(--shadow-sm)'; }}>
                 <Plus size={18}/> Add Your First Asset
               </button>

@@ -9,6 +9,8 @@ class PortfolioProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   bool _isGuest = false;
+  bool _lastErrorUpgradeRequired = false;
+  String? _lastUpgradeTier;
   
   Map<String, dynamic> _summary = {
     'total_balance': 0.0,
@@ -21,9 +23,33 @@ class PortfolioProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   bool get isGuest => _isGuest;
+  bool get lastErrorUpgradeRequired => _lastErrorUpgradeRequired;
+  String? get lastUpgradeTier => _lastUpgradeTier;
   Map<String, dynamic> get summary => _summary;
   List<dynamic> get holdings => _holdings;
   List<dynamic> get purifications => _purifications;
+
+  Future<void> _clearCache() async {
+    try {
+      final box = await Hive.openBox('portfolioBox');
+      await box.delete('portfolio_data');
+    } catch (_) {}
+  }
+
+  void _setErrorFromException(Object e, String fallback) {
+    _lastErrorUpgradeRequired = false;
+    _lastUpgradeTier = null;
+    if (e is DioException) {
+      final resData = e.response?.data;
+      if (e.response?.statusCode == 403 && resData is Map && resData['upgrade_required'] == true) {
+        _lastErrorUpgradeRequired = true;
+        _lastUpgradeTier = resData['required_tier']?.toString();
+      }
+      _error = (resData is Map ? resData['message']?.toString() : null) ?? e.message ?? fallback;
+    } else {
+      _error = fallback;
+    }
+  }
 
   PortfolioProvider() {
     fetchPortfolio();
@@ -190,6 +216,8 @@ class PortfolioProvider extends ChangeNotifier {
   Future<bool> bulkAddHoldings(List<Map<String, dynamic>> holdings) async {
     _isLoading = true;
     _error = null;
+    _lastErrorUpgradeRequired = false;
+    _lastUpgradeTier = null;
     notifyListeners();
 
     try {
@@ -198,23 +226,27 @@ class PortfolioProvider extends ChangeNotifier {
       });
 
       if (response.data['status'] == 'success') {
-        await fetchPortfolio(); 
+        await _clearCache();
+        await fetchPortfolio();
         return true;
       } else {
         _error = response.data['message'] ?? 'Failed to add holdings';
         return false;
       }
     } catch (e) {
-      _error = e.toString();
+      _setErrorFromException(e, 'Failed to add holdings');
       return false;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
+
   Future<bool> updateHolding(int id, double shares, double averageBuyPrice, {String? symbol}) async {
     _isLoading = true;
     _error = null;
+    _lastErrorUpgradeRequired = false;
+    _lastUpgradeTier = null;
     notifyListeners();
 
     try {
@@ -228,6 +260,7 @@ class PortfolioProvider extends ChangeNotifier {
       final response = await ApiService().put('portfolio/$id', data);
 
       if (response.data['status'] == 'success') {
+        await _clearCache();
         await fetchPortfolio();
         return true;
       } else {
@@ -235,7 +268,37 @@ class PortfolioProvider extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _error = e.toString();
+      _setErrorFromException(e, 'Failed to update holding');
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> deleteHolding(int id) async {
+    _isLoading = true;
+    _error = null;
+    _lastErrorUpgradeRequired = false;
+    _lastUpgradeTier = null;
+    final previousHoldings = List<dynamic>.from(_holdings);
+    _holdings = _holdings.where((h) => h['id']?.toString() != id.toString()).toList();
+    notifyListeners();
+
+    try {
+      final response = await ApiService().delete('portfolio/$id');
+      if (response.data['status'] == 'success') {
+        await _clearCache();
+        await fetchPortfolio();
+        return true;
+      } else {
+        _holdings = previousHoldings;
+        _error = response.data['message'] ?? 'Failed to remove holding';
+        return false;
+      }
+    } catch (e) {
+      _holdings = previousHoldings;
+      _setErrorFromException(e, 'Failed to remove holding');
       return false;
     } finally {
       _isLoading = false;
@@ -331,8 +394,12 @@ class PortfolioProvider extends ChangeNotifier {
       'health_percentage': 100.0,
     };
     _holdings = [];
+    _purifications = [];
     _error = null;
+    _lastErrorUpgradeRequired = false;
+    _lastUpgradeTier = null;
     _isGuest = true;
+    _clearCache();
     notifyListeners();
   }
 }

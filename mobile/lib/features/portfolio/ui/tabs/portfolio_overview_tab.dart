@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
-import '../../../../core/api/api_service.dart';
 import '../../../../core/widgets/company_avatar.dart';
 import '../../../../core/widgets/guest_gate.dart';
 import '../../providers/portfolio_provider.dart';
@@ -1297,6 +1296,40 @@ class _PortfolioOverviewTabState extends State<PortfolioOverviewTab> with Automa
                                         ),
                                       ),
                                     ),
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Edit holding',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(7),
+                                onTap: () => _showEditHoldingSheet(context, holding),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: context.bgAlt,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(color: context.divider.withOpacity(0.6)),
+                                  ),
+                                  child: Icon(Icons.edit_outlined, size: 13, color: context.textMuted),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Delete holding',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(7),
+                                onTap: () => _confirmAndDeleteHolding(context, holding),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: context.haram.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(color: context.haram.withOpacity(0.25)),
+                                  ),
+                                  child: Icon(Icons.delete_outline_rounded, size: 13, color: context.haram),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1489,34 +1522,6 @@ class _PortfolioOverviewTabState extends State<PortfolioOverviewTab> with Automa
       );
       return;
     }
-    final appState = Provider.of<AppStateProvider>(context, listen: false);
-    final portfolioProvider = Provider.of<PortfolioProvider>(context, listen: false);
-    final tierSlug = appState.userProfile?['tier']?['slug'];
-    final currentHoldings = portfolioProvider.holdings.length;
-    
-    int limit = -1;
-    final dynamic rawLimit = (appState.userProfile?['tier']?['features'] as Map<String, dynamic>?)?['portfolio_limit'];
-    if (rawLimit is num) {
-      limit = rawLimit.toInt();
-    } else if (tierSlug == 'free') {
-      limit = 3;
-    } else if (tierSlug == 'pro') {
-      limit = 7;
-    }
-    
-    if (limit != -1 && currentHoldings >= limit) {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) => UpgradePaywallBottomSheet(
-          requiredTier: tierSlug == 'pro' ? 'max' : 'pro',
-          featureKey: 'portfolio_limit',
-          message: 'You have reached your portfolio limit of $limit stocks.',
-        ),
-      );
-      return;
-    }
 
     showModalBottomSheet(
       context: context,
@@ -1526,11 +1531,90 @@ class _PortfolioOverviewTabState extends State<PortfolioOverviewTab> with Automa
     );
   }
 
+  Future<bool> _confirmAndDeleteHolding(BuildContext dialogContext, dynamic holding) async {
+    final symbol = holding['symbol']?.toString() ?? 'this holding';
+    final int? holdingId = int.tryParse(holding['id']?.toString() ?? '');
+    if (holdingId == null) return false;
+
+    final bool? confirm = await showDialog<bool>(
+      context: dialogContext,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: context.bg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: context.haram.withOpacity(0.1), shape: BoxShape.circle),
+                child: Icon(Icons.warning_amber_rounded, color: context.haram, size: 36),
+              ),
+              const SizedBox(height: 20),
+              Text('Remove $symbol?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: context.textDark, letterSpacing: -0.5)),
+              const SizedBox(height: 12),
+              Text(
+                'Are you sure you want to delete $symbol from your portfolio? This action cannot be undone.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: context.textMuted, height: 1.5, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      style: TextButton.styleFrom(
+                        backgroundColor: context.bgAlt,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                      ),
+                      child: Text('Cancel', style: TextStyle(color: context.textDark, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      style: TextButton.styleFrom(
+                        backgroundColor: context.haram,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                      ),
+                      child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirm != true || !mounted) return false;
+
+    final provider = Provider.of<PortfolioProvider>(context, listen: false);
+    final ok = await provider.deleteHolding(holdingId);
+    if (!mounted) return ok;
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$symbol removed from portfolio'), backgroundColor: context.primary),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(provider.error ?? 'Failed to remove $symbol'), backgroundColor: context.haram),
+      );
+    }
+    return ok;
+  }
+
   void _showEditHoldingSheet(BuildContext context, dynamic holding) {
     final form = _HoldingFormData();
     form.symbol.text = holding['symbol']?.toString() ?? '';
-    form.shares.text = holding['shares'].toString();
-    form.price.text = holding['average_buy_price'].toString();
+    form.shares.text = holding['shares'] == null ? '' : holding['shares'].toString();
+    form.price.text = holding['average_buy_price'] == null ? '' : holding['average_buy_price'].toString();
 
     showModalBottomSheet(
       context: context,
@@ -1646,22 +1730,51 @@ class _PortfolioOverviewTabState extends State<PortfolioOverviewTab> with Automa
                             flex: 2,
                             child: ElevatedButton(
                               onPressed: isSaving ? null : () async {
+                                final sharesText = form.shares.text.trim();
+                                final priceText = form.price.text.trim();
+                                final shares = double.tryParse(sharesText);
+                                final price = priceText.isEmpty ? 0.0 : double.tryParse(priceText);
+                                if (shares == null || shares < 0) {
+                                  ScaffoldMessenger.of(bottomSheetContext).showSnackBar(
+                                    SnackBar(content: const Text('Please enter a valid number of shares.'), backgroundColor: context.haram),
+                                  );
+                                  return;
+                                }
+                                if (price == null || price < 0) {
+                                  ScaffoldMessenger.of(bottomSheetContext).showSnackBar(
+                                    SnackBar(content: const Text('Please enter a valid average buy price.'), backgroundColor: context.haram),
+                                  );
+                                  return;
+                                }
+
+                                if (shares == 0) {
+                                  final deleted = await _confirmAndDeleteHolding(bottomSheetContext, holding);
+                                  if (deleted && bottomSheetContext.mounted) {
+                                    Navigator.pop(bottomSheetContext);
+                                  }
+                                  return;
+                                }
+
                                 setState(() => isSaving = true);
                                 try {
                                   final provider = Provider.of<PortfolioProvider>(context, listen: false);
-                                  final shares = double.tryParse(form.shares.text) ?? 0.0;
-                                  final price = double.tryParse(form.price.text) ?? 0.0;
-                                  if (shares == 0) {
-                                    await ApiService().delete('portfolio/${holding['id']}');
-                                    await provider.fetchPortfolio();
-                                  } else {
-                                    await provider.updateHolding(holding['id'], shares, price, symbol: form.symbol.text);
+                                  final int holdingId = int.parse(holding['id'].toString());
+                                  final ok = await provider.updateHolding(holdingId, shares, price, symbol: form.symbol.text.trim());
+                                  if (ok) {
+                                    if (bottomSheetContext.mounted) Navigator.pop(bottomSheetContext);
+                                  } else if (bottomSheetContext.mounted) {
+                                    ScaffoldMessenger.of(bottomSheetContext).showSnackBar(
+                                      SnackBar(content: Text(provider.error ?? 'Failed to update holding'), backgroundColor: context.haram),
+                                    );
                                   }
-                                  if (mounted) Navigator.pop(bottomSheetContext);
                                 } catch (e) {
-                                  if (mounted) ScaffoldMessenger.of(bottomSheetContext).showSnackBar(SnackBar(content: Text('Failed to save: $e'), backgroundColor: context.haram));
+                                  if (bottomSheetContext.mounted) {
+                                    ScaffoldMessenger.of(bottomSheetContext).showSnackBar(
+                                      SnackBar(content: Text('Failed to save: $e'), backgroundColor: context.haram),
+                                    );
+                                  }
                                 } finally {
-                                  setState(() => isSaving = false);
+                                  if (bottomSheetContext.mounted) setState(() => isSaving = false);
                                 }
                               },
                               style: ElevatedButton.styleFrom(
@@ -1683,76 +1796,11 @@ class _PortfolioOverviewTabState extends State<PortfolioOverviewTab> with Automa
                         width: double.infinity,
                         child: TextButton.icon(
                           onPressed: isSaving ? null : () async {
-                            bool? confirm = await showDialog<bool>(
-                              context: bottomSheetContext,
-                              barrierDismissible: true,
-                              builder: (ctx) => Dialog(
-                                backgroundColor: context.bg,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(16),
-                                        decoration: BoxDecoration(color: context.haram.withOpacity(0.1), shape: BoxShape.circle),
-                                        child: Icon(Icons.warning_amber_rounded, color: context.haram, size: 36),
-                                      ),
-                                      const SizedBox(height: 20),
-                                      Text('Confirm Action', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: context.textDark, letterSpacing: -0.5)),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        'Are you sure you want to delete this holding? This action cannot be undone.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(fontSize: 14, color: context.textMuted, height: 1.5, fontWeight: FontWeight.w500),
-                                      ),
-                                      const SizedBox(height: 28),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextButton(
-                                              onPressed: () => Navigator.pop(ctx, false),
-                                              style: TextButton.styleFrom(
-                                                backgroundColor: context.bgAlt,
-                                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                                              ),
-                                              child: Text('Cancel', style: TextStyle(color: context.textDark, fontWeight: FontWeight.w700)),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: TextButton(
-                                              onPressed: () => Navigator.pop(ctx, true),
-                                              style: TextButton.styleFrom(
-                                                backgroundColor: context.haram,
-                                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                                              ),
-                                              child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                            if (confirm != true) return;
-
                             setState(() => isSaving = true);
-                            try {
-                              await ApiService().delete('portfolio/${holding['id']}');
-                              if (mounted) {
-                                await Provider.of<PortfolioProvider>(context, listen: false).fetchPortfolio();
-                                Navigator.pop(bottomSheetContext);
-                              }
-                            } catch (e) {
-                              if (mounted) ScaffoldMessenger.of(bottomSheetContext).showSnackBar(SnackBar(content: Text('Failed to delete: $e'), backgroundColor: context.haram));
-                            } finally {
-                              if (mounted) setState(() => isSaving = false);
+                            final deleted = await _confirmAndDeleteHolding(bottomSheetContext, holding);
+                            if (bottomSheetContext.mounted) {
+                              setState(() => isSaving = false);
+                              if (deleted) Navigator.pop(bottomSheetContext);
                             }
                           },
                           icon: const Icon(Icons.delete_outline, size: 20),
@@ -2016,19 +2064,63 @@ class _AddHoldingBottomSheetState extends State<AddHoldingBottomSheet> with Sing
     }
   }
 
+  void _handleBulkFailure(PortfolioProvider provider) {
+    if (!mounted) return;
+    if (provider.lastErrorUpgradeRequired) {
+      final tier = provider.lastUpgradeTier ?? 'pro';
+      final msg = provider.error ?? 'You have reached your portfolio holding limit.';
+      final parentNavigator = Navigator.of(context);
+      final rootContext = parentNavigator.context;
+      parentNavigator.pop();
+      Future.microtask(() {
+        if (rootContext.mounted) {
+          showModalBottomSheet(
+            context: rootContext,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) => UpgradePaywallBottomSheet(
+              requiredTier: tier,
+              featureKey: 'portfolio_limit',
+              message: msg,
+            ),
+          );
+        }
+      });
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(provider.error ?? 'Failed to add holdings.'), backgroundColor: context.haram),
+    );
+  }
+
   Future<void> _submitImportedHoldings() async {
     List<Map<String, dynamic>> payload = [];
     for (var item in _importHoldings) {
-      if (item.symbol.trim().isEmpty) continue;
-      double shares = double.tryParse(item.sharesController.text) ?? 0.0;
-      double price = double.tryParse(item.priceController.text) ?? 0.0;
-      if (shares <= 0) continue;
-
+      final sym = item.symbol.trim().toUpperCase();
+      if (sym.isEmpty) continue;
+      final shares = double.tryParse(item.sharesController.text) ?? 0;
+      if (shares <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$sym: Shares must be greater than 0.'), backgroundColor: context.haram),
+        );
+        return;
+      }
+      final price = double.tryParse(item.priceController.text) ?? 0;
+      if (price < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$sym: Price cannot be negative.'), backgroundColor: context.haram),
+        );
+        return;
+      }
       payload.add({
-        'symbol': item.symbol.trim().toUpperCase(),
+        'symbol': sym,
+        'name': item.companyName.isNotEmpty ? item.companyName : sym,
         'shares': shares,
         'average_buy_price': price,
-        'purchase_date': item.dateController.text.trim().isEmpty ? null : item.dateController.text.trim(),
+        'purchase_date': item.dateController.text.trim().isEmpty
+            ? DateTime.now().toString().substring(0, 10)
+            : item.dateController.text.trim(),
       });
     }
 
@@ -2068,28 +2160,53 @@ class _AddHoldingBottomSheetState extends State<AddHoldingBottomSheet> with Sing
         }
       }
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(provider.error ?? 'Failed to add holdings.'), backgroundColor: context.haram),
-        );
-      }
+      _handleBulkFailure(provider);
     }
   }
 
   Future<void> _submitHoldings() async {
     List<Map<String, dynamic>> payload = [];
-    for (var form in _holdings) {
-      if (form.symbol.text.trim().isEmpty) continue;
+    for (int i = 0; i < _holdings.length; i++) {
+      final form = _holdings[i];
+      final sym = form.symbol.text.trim().toUpperCase();
+      final sharesRaw = form.shares.text.trim();
+      final priceRaw = form.price.text.trim();
+      if (sym.isEmpty && sharesRaw.isEmpty && priceRaw.isEmpty) continue;
+      if (sym.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Holding #${i + 1}: Ticker symbol cannot be empty.'), backgroundColor: context.haram),
+        );
+        return;
+      }
+      final shares = double.tryParse(sharesRaw);
+      if (shares == null || shares <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$sym: Please enter a valid number of shares (> 0).'), backgroundColor: context.haram),
+        );
+        return;
+      }
+      final price = priceRaw.isEmpty ? 0.0 : double.tryParse(priceRaw);
+      if (price == null || price < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$sym: Please enter a valid average buy price.'), backgroundColor: context.haram),
+        );
+        return;
+      }
+
       payload.add({
-        'symbol': form.symbol.text.trim().toUpperCase(),
-        'shares': double.tryParse(form.shares.text) ?? 0,
-        'average_buy_price': double.tryParse(form.price.text) ?? 0,
-        'purchase_date': form.date.text.trim().isEmpty ? null : form.date.text.trim(),
+        'symbol': sym,
+        'shares': shares,
+        'average_buy_price': price,
+        'purchase_date': form.date.text.trim().isEmpty
+            ? DateTime.now().toString().substring(0, 10)
+            : form.date.text.trim(),
       });
     }
 
     if (payload.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Please enter at least one holding with a symbol.'), backgroundColor: context.haram));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: const Text('Please enter at least one holding with a symbol and shares.'), backgroundColor: context.haram),
+      );
       return;
     }
 
@@ -2112,9 +2229,7 @@ class _AddHoldingBottomSheetState extends State<AddHoldingBottomSheet> with Sing
         if (mounted) Navigator.pop(context);
       }
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(provider.error ?? 'Failed to add holdings.'), backgroundColor: context.haram));
-      }
+      _handleBulkFailure(provider);
     }
   }
 
@@ -2322,13 +2437,37 @@ class _AddHoldingBottomSheetState extends State<AddHoldingBottomSheet> with Sing
                 _buildHoldingForm(i),
               const SizedBox(height: 16),
               Builder(builder: (context) {
-                final tierSlug = Provider.of<AppStateProvider>(context, listen: false).userProfile?['tier']?['slug'];
-                final currentTotal = Provider.of<PortfolioProvider>(context, listen: false).holdings.length + _holdings.length;
+                final appState = Provider.of<AppStateProvider>(context, listen: false);
+                final tierSlug = appState.userProfile?['tier']?['slug'];
+                final dynamic rawLimit = (appState.userProfile?['tier']?['features'] as Map<String, dynamic>?)?['portfolio_limit'];
+                final currentOwned = Provider.of<PortfolioProvider>(context, listen: false).holdings.length;
+                final currentTotal = currentOwned + _holdings.length;
                 int limit = -1;
-                if (tierSlug == 'free') limit = 3;
-                else if (tierSlug == 'pro') limit = 7;
+                if (rawLimit is num) {
+                  limit = rawLimit.toInt();
+                } else if (tierSlug == 'free') {
+                  limit = 3;
+                } else if (tierSlug == 'pro') {
+                  limit = 7;
+                }
                 
-                if (limit != -1 && currentTotal >= limit) return const SizedBox.shrink();
+                if (limit != -1 && currentTotal >= limit) {
+                  if (currentOwned >= limit) {
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: context.primary.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.primary.withOpacity(0.25)),
+                      ),
+                      child: Text(
+                        'Plan limit ($currentOwned/$limit tickers) reached. You can still add shares to an already-owned stock, or upgrade to add new tickers.',
+                        style: TextStyle(color: context.textDark, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4),
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                }
                 
                 return GestureDetector(
                   onTap: _addNewHoldingForm,
