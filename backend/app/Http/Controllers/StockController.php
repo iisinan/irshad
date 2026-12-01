@@ -87,11 +87,21 @@ class StockController extends Controller
         return $this->success($changes);
     }
 
+    private function resolveSymbolAlias(string $symbol): string
+    {
+        return match (strtoupper(trim($symbol))) {
+            'DANGOREF', 'DPRP' => 'DANGREF',
+            default => $symbol,
+        };
+    }
+
     /**
      * Fetch stock details by symbol.
      */
     public function show(Request $request, string $symbol): JsonResponse
     {
+        $symbol = $this->resolveSymbolAlias($symbol);
+
         $companyMeta = Company::where('symbol', $symbol)
             ->select(['id', 'symbol', 'asset_class'])
             ->firstOrFail();
@@ -539,6 +549,8 @@ class StockController extends Controller
      */
     public function chatAboutStock(Request $request, string $symbol, PerplexityAiService $aiService): JsonResponse
     {
+        $symbol = $this->resolveSymbolAlias($symbol);
+
         $user = $request->user('sanctum');
         if ($user && !\App\Services\SubscriptionService::canScreenStock($user, $symbol)) {
             return response()->json(\App\Services\SubscriptionService::stockScreenLimitPayload($user, 'adjective'), 403);
@@ -565,6 +577,8 @@ class StockController extends Controller
      */
     public function aaoifiScreening(Request $request, string $symbol): JsonResponse
     {
+        $symbol = $this->resolveSymbolAlias($symbol);
+
         $user = $request->user('sanctum');
         if ($user && !\App\Services\SubscriptionService::canScreenStock($user, $symbol)) {
             return response()->json(\App\Services\SubscriptionService::stockScreenLimitPayload($user), 403);
