@@ -237,7 +237,7 @@ const AaoifiScreening = () => {
   }, [isSearchOpen]);
 
   /* ── Queries ── */
-  const { data:res, isLoading:queryLoading, error:queryError, isFetching } = useQuery({
+  const { data:res, isLoading:queryLoading, error:queryError, isFetching, refetch: refetchAaoifi } = useQuery({
     queryKey:['aaoifi',symbol],
     queryFn: ()=>fetchAaoifiScreening(symbol),
     staleTime: 0,
@@ -310,7 +310,8 @@ const AaoifiScreening = () => {
   useEffect(()=>{ if(!isInitialLoad)return; const t=setInterval(()=>setStepIndex(p=>p<LOADING_STEPS.length-1?p+1:p),340); return()=>clearInterval(t); },[isInitialLoad]);
 
   const report  = res?.data;
-  const stock   = stockRes?.data?.data || stockRes?.data;
+  const stock   = stockRes?.data?.data || stockRes?.data || location.state?.stock;
+  const isProcessing = res?.status === 'processing';
   const error   = queryError 
     ? (queryError.response?.status === 404 
         ? `Stock ticker "${symbol}" was not found. Please verify the symbol and try again.` 
@@ -445,7 +446,52 @@ const AaoifiScreening = () => {
     );
   }
 
-  if(!report) return null;
+  /* ── Pending / Processing / Missing Report ── */
+  if (isProcessing || !report) {
+    const displayName = stock?.name || stock?.company_name || symbol;
+    const displayPrice = Number(stock?.latest_price ?? stock?.current_price ?? 0);
+    const pendingMessage =
+      res?.message ||
+      stock?.activity_reason ||
+      'AAOIFI Shariah compliance screening for this security is currently pending verification. Please check back shortly.';
+
+    return (
+      <div style={{ maxWidth: 560, margin: '64px auto', padding: '40px 32px', textAlign: 'center', background: 'var(--bg-section)', borderRadius: 28, border: '1px solid var(--border)', boxShadow: '0 12px 32px rgba(0,0,0,0.04)' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
+          <CompanyLogo symbol={symbol} logoUrl={stock?.logo_url} size={56} />
+        </div>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 100, background: 'rgba(245, 158, 11, 0.12)', color: '#D97706', fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 14 }}>
+          <Clock size={13} /> {isProcessing ? 'Screening Pending' : 'Verification Pending'}
+        </div>
+        <h2 style={{ fontSize: '1.45rem', fontWeight: 900, margin: '0 0 6px 0', color: 'var(--text-dark)', letterSpacing: '-0.3px' }}>
+          {displayName}
+        </h2>
+        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 18 }}>
+          {symbol}{stock?.sector ? ` · ${stock.sector}` : ''}{displayPrice > 0 ? ` · ₦${displayPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}
+        </div>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.6, margin: '0 0 28px 0' }}>
+          {pendingMessage}
+        </p>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/portfolio#holdings'))}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', background: 'var(--bg)', color: 'var(--text-dark)', fontWeight: 700, borderRadius: 100, border: '1px solid var(--border)', cursor: 'pointer' }}
+          >
+            <ArrowLeft size={16} /> Back
+          </button>
+          <button
+            type="button"
+            onClick={() => refetchAaoifi()}
+            disabled={isFetching}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 22px', background: 'var(--primary)', color: '#fff', fontWeight: 700, border: 'none', borderRadius: 100, cursor: isFetching ? 'wait' : 'pointer', opacity: isFetching ? 0.75 : 1 }}
+          >
+            <RefreshCw size={15} className={isFetching ? 'animate-spin' : ''} /> {isFetching ? 'Checking...' : 'Check Status'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   /* ── Derived ── */
   const finalStatus    = report.final_status||'doubtful';
