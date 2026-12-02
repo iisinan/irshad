@@ -299,9 +299,12 @@ class _BasketsScreenState extends State<BasketsScreen> {
           }
 
           final baskets = provider.baskets;
+          final hasLiveThematic = baskets.any((b) => b.userId == null);
           final filtered = _selectedFilter == 'Custom'
               ? baskets.where((b) => b.userId != null).toList()
-              : baskets;
+              : _selectedFilter == 'Irshad Thematic'
+                  ? (hasLiveThematic ? baskets.where((b) => b.userId == null).toList() : <Basket>[])
+                  : baskets;
 
           return RefreshIndicator(
             color: context.primary,
@@ -312,10 +315,10 @@ class _BasketsScreenState extends State<BasketsScreen> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: _buildFilterRow(),
+                    child: _buildFilterRow(baskets),
                   ),
                 ),
-                if (_selectedFilter == 'Irshad Thematic')
+                if (_selectedFilter == 'Irshad Thematic' && !hasLiveThematic)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
@@ -333,7 +336,7 @@ class _BasketsScreenState extends State<BasketsScreen> {
                   SliverFillRemaining(child: _buildEmptyState(context))
                 else ...[
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(20, 0, 20, _selectedFilter == 'All' ? 20 : 120),
+                    padding: EdgeInsets.fromLTRB(20, 0, 20, (_selectedFilter == 'All' && !hasLiveThematic) ? 20 : 120),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -373,7 +376,7 @@ class _BasketsScreenState extends State<BasketsScreen> {
                       ),
                     ),
                   ),
-                  if (_selectedFilter == 'All')
+                  if (_selectedFilter == 'All' && !hasLiveThematic)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
@@ -848,24 +851,26 @@ class _BasketsScreenState extends State<BasketsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: _selectedFilter == 'Irshad Thematic'
-                                ? context.primary.withValues(alpha: 0.12)
-                                : Colors.black.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'SOON',
-                            style: TextStyle(
-                              color: _selectedFilter == 'Irshad Thematic' ? context.primary : const Color(0xFFFDE047),
-                              fontSize: 8,
-                              fontWeight: FontWeight.w900,
+                        if (curatedCount == 0) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: _selectedFilter == 'Irshad Thematic'
+                                  ? context.primary.withValues(alpha: 0.12)
+                                  : Colors.black.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'SOON',
+                              style: TextStyle(
+                                color: _selectedFilter == 'Irshad Thematic' ? context.primary : const Color(0xFFFDE047),
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -894,7 +899,8 @@ class _BasketsScreenState extends State<BasketsScreen> {
     return Container(width: 1, height: 28, color: Colors.white.withValues(alpha: 0.25), margin: const EdgeInsets.symmetric(horizontal: 4));
   }
 
-  Widget _buildFilterRow() {
+  Widget _buildFilterRow(List<Basket> baskets) {
+    final curatedCount = baskets.where((b) => b.userId == null).length;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -907,7 +913,7 @@ class _BasketsScreenState extends State<BasketsScreen> {
             label: 'Irshad Thematic',
             isSelected: _selectedFilter == 'Irshad Thematic',
             icon: Icons.auto_awesome_rounded,
-            badgeText: 'SOON',
+            badgeText: curatedCount == 0 ? 'SOON' : '$curatedCount',
             onTap: () => _onFilterTap('Irshad Thematic'),
           ),
         ],

@@ -7,7 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import {
   Activity, HeartHandshake, BookOpen,
   LogOut, ChevronLeft, X, Moon, Sun,
-  LayoutDashboard, Shield, Users, ArrowLeft, Inbox, Mail, Wallet, Building2
+  LayoutDashboard, Shield, Users, ArrowLeft, Inbox, Mail, Wallet, Building2, Send, Layers
 } from 'lucide-react';
 
 export default function AdminSidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) {
@@ -30,6 +30,8 @@ export default function AdminSidebar({ collapsed, setCollapsed, mobileOpen, setM
     { label: 'Overview',            icon: LayoutDashboard, to: '/admin' },
     { label: 'Alerts & Stocks',     icon: Activity,        to: '/admin/alerts' },
     { label: 'Inbox, Mail',         icon: Mail,            to: '/admin/inbox' },
+    { label: 'Send Messages',       icon: Send,            to: '/admin/messaging' },
+    { label: 'Thematic Baskets',    icon: Layers,          to: '/admin/thematic-baskets' },
     {
       label: 'Compliance Reviews',
       icon: Shield,

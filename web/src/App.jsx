@@ -67,6 +67,8 @@ const BillingCallback = lazyWithRetry(() => import('./components/BillingCallback
 const AdminDashboard = lazyWithRetry(() => import('./components/AdminDashboard'));
 const AdminOverview = lazyWithRetry(() => import('./components/AdminOverview'));
 const AdminInbox = lazyWithRetry(() => import('./components/AdminInbox'));
+const AdminMessaging = lazyWithRetry(() => import('./components/AdminMessaging'));
+const AdminThematicBaskets = lazyWithRetry(() => import('./components/AdminThematicBaskets'));
 
 const AdminComplianceReviews = lazyWithRetry(() => import('./components/AdminComplianceReviews'));
 const AdminUsers = lazyWithRetry(() => import('./components/AdminUsers'));
@@ -405,7 +407,9 @@ function App() {
                     </ProtectedRoute>
                   }>
                     <Route path="/admin" element={<AdminOverview />} />
-                                        <Route path="/admin/inbox" element={<AdminInbox />} />
+                    <Route path="/admin/inbox" element={<AdminInbox />} />
+                    <Route path="/admin/messaging" element={<AdminMessaging />} />
+                    <Route path="/admin/thematic-baskets" element={<AdminThematicBaskets />} />
                     <Route path="/admin/alerts" element={<AdminDashboard />} />
                     <Route path="/admin/compliance-reviews" element={<AdminComplianceReviews />} />
                     <Route path="/admin/users" element={<AdminUsers />} />

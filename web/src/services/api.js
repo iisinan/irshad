@@ -714,4 +714,49 @@ export const smartAutofillInstitutionFactsheet = async (payload) => {
   return response.data;
 };
 
+// ==========================================
+// ADMIN EMAIL CAMPAIGNS & THEMATIC BASKETS
+// ==========================================
+
+export const fetchAdminCampaignAudiences = async () => {
+  const response = await api.get('/admin/campaigns/audiences');
+  return response.data;
+};
+
+export const sendAdminCampaign = async (payload) => {
+  const response = await api.post('/admin/campaigns/send', payload, { timeout: 120000 });
+  return response.data;
+};
+
+export const sendAdminCampaignTest = async (payload) => {
+  const response = await api.post('/admin/campaigns/test', payload);
+  return response.data;
+};
+
+export const fetchAdminThematicBaskets = async () => {
+  const response = await api.get('/admin/baskets');
+  return response.data;
+};
+
+export const createAdminThematicBasket = async (payload) => {
+  const response = await api.post('/admin/baskets', payload);
+  return response.data;
+};
+
+export const updateAdminThematicBasket = async (id, payload) => {
+  const response = await api.put(`/admin/baskets/${id}`, payload);
+  return response.data;
+};
+
+export const deleteAdminThematicBasket = async (id) => {
+  const response = await api.delete(`/admin/baskets/${id}`);
+  return response.data;
+};
+
+export const sendAdminBasketEmail = async (basketId, payload) => {
+  const response = await api.post(`/admin/baskets/${basketId}/email`, payload, { timeout: 120000 });
+  return response.data;
+};
+
+
 

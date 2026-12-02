@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdminBasketController;
+use App\Http\Controllers\AdminCampaignController;
 use App\Http\Controllers\AdminComplianceController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Api\V1\CorporateDisclosureController;
@@ -428,6 +430,18 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Zakat Settings Management
             Route::put('/admin/settings', [SettingsController::class, 'update']);
+
+            // Email Broadcast Campaigns
+            Route::get('/admin/campaigns/audiences', [AdminCampaignController::class, 'audiences']);
+            Route::post('/admin/campaigns/send', [AdminCampaignController::class, 'send']);
+            Route::post('/admin/campaigns/test', [AdminCampaignController::class, 'sendTest']);
+
+            // Irshad Thematic Baskets Management
+            Route::get('/admin/baskets', [AdminBasketController::class, 'index']);
+            Route::post('/admin/baskets', [AdminBasketController::class, 'store']);
+            Route::put('/admin/baskets/{basket}', [AdminBasketController::class, 'update']);
+            Route::delete('/admin/baskets/{basket}', [AdminBasketController::class, 'destroy']);
+            Route::post('/admin/baskets/{basket}/email', [AdminBasketController::class, 'sendEmail']);
         });
 
         // ── Institutional Portal Routes (institution & admin roles) ─────────

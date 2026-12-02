@@ -16,6 +16,55 @@ class BasketController extends Controller
     use ApiResponder;
 
     /**
+     * Evaluate whether a basket is locked for the current user's basket limit.
+     *
+     * @return array{is_locked: bool, required_tier: ?string, message: ?string}
+     */
+    private function evaluateBasketAccess(Basket $basket, int $basketsLimit, ?int $curatedRank = null): array
+    {
+        $isCustom = $basket->user_id !== null;
+        $minTier = $basket->min_tier ?? null;
+
+        if ($basketsLimit === 0) {
+            return [
+                'is_locked' => true,
+                'required_tier' => (!$isCustom && $minTier === 'max') ? 'max' : 'pro',
+                'message' => 'Thematic baskets are available on Rawdha (Pro) and Noor (Max) plans. Please upgrade to view and invest in baskets.',
+            ];
+        }
+
+        if (!$isCustom) {
+            if ($minTier === 'max' && $basketsLimit !== -1) {
+                return [
+                    'is_locked' => true,
+                    'required_tier' => 'max',
+                    'message' => 'This Irshad Thematic basket requires the Noor (Max) plan.',
+                ];
+            }
+
+            if ($basketsLimit > 0) {
+                $rank = $curatedRank ?? Basket::where('is_active', true)
+                    ->whereNull('user_id')
+                    ->where('id', '<=', $basket->id)
+                    ->count();
+                if ($rank > $basketsLimit) {
+                    return [
+                        'is_locked' => true,
+                        'required_tier' => 'max',
+                        'message' => 'Full access to all thematic baskets requires the Noor (Max) plan.',
+                    ];
+                }
+            }
+        }
+
+        return [
+            'is_locked' => false,
+            'required_tier' => null,
+            'message' => null,
+        ];
+    }
+
+    /**
      * List all active baskets with tier-based lock metadata.
      */
     public function index(): JsonResponse
@@ -37,30 +86,21 @@ class BasketController extends Controller
         $curatedIndex = 0;
         $transformed = $baskets->map(function (Basket $basket) use ($basketsLimit, &$curatedIndex) {
             $isCustom = $basket->user_id !== null;
-            $isLocked = false;
-            $requiredTier = null;
-
-            if ($basketsLimit === 0) {
-                $isLocked = true;
-                $requiredTier = 'pro';
-                if (!$isCustom) {
-                    $curatedIndex++;
-                }
-            } elseif (!$isCustom) {
+            if (!$isCustom) {
                 $curatedIndex++;
-                if ($basketsLimit > 0 && $curatedIndex > $basketsLimit) {
-                    $isLocked = true;
-                    $requiredTier = 'max';
-                }
             }
+
+            $access = $this->evaluateBasketAccess($basket, $basketsLimit, $isCustom ? null : $curatedIndex);
+            $isLocked = $access['is_locked'];
 
             $data = $basket->toArray();
             $rawSymbols = is_array($basket->symbols)
                 ? $basket->symbols
                 : (json_decode((string) $basket->symbols, true) ?: []);
             $data['stock_count'] = count($rawSymbols);
+            $data['min_tier'] = $basket->min_tier ?? 'pro';
             $data['is_locked'] = $isLocked;
-            $data['required_tier'] = $requiredTier;
+            $data['required_tier'] = $access['required_tier'];
 
             if ($isLocked) {
                 $preview = array_slice($rawSymbols, 0, 2);
@@ -97,30 +137,15 @@ class BasketController extends Controller
         }
 
         $basketsLimit = $user->tier->features['baskets'] ?? 0;
-        if ($basketsLimit === 0) {
+        $access = $this->evaluateBasketAccess($basket, $basketsLimit);
+        if ($access['is_locked']) {
             return response()->json([
                 'error' => 'Upgrade Required',
                 'upgrade_required' => true,
                 'feature' => 'baskets',
-                'required_tier' => 'pro',
-                'message' => 'Thematic baskets are available on Rawdha (Pro) and Noor (Max) plans. Please upgrade to view and invest in baskets.',
+                'required_tier' => $access['required_tier'],
+                'message' => $access['message'],
             ], 403);
-        }
-
-        if ($basket->user_id === null && $basketsLimit > 0) {
-            $curatedRank = Basket::where('is_active', true)
-                ->whereNull('user_id')
-                ->where('id', '<=', $basket->id)
-                ->count();
-            if ($curatedRank > $basketsLimit) {
-                return response()->json([
-                    'error' => 'Upgrade Required',
-                    'upgrade_required' => true,
-                    'feature' => 'baskets',
-                    'required_tier' => 'max',
-                    'message' => 'Full access to all thematic baskets requires the Noor (Max) plan.',
-                ], 403);
-            }
         }
 
         return $this->success($basket);
@@ -241,29 +266,15 @@ class BasketController extends Controller
         $user = auth('sanctum')->user();
         if ($user) {
             $basketsLimit = $user->tier->features['baskets'] ?? 0;
-            if ($basketsLimit === 0) {
+            $access = $this->evaluateBasketAccess($basket, $basketsLimit);
+            if ($access['is_locked']) {
                 return response()->json([
                     'error' => 'Upgrade Required',
                     'upgrade_required' => true,
                     'feature' => 'baskets',
-                    'required_tier' => 'pro',
-                    'message' => 'Investing in thematic baskets requires Rawdha (Pro) or Noor (Max).',
+                    'required_tier' => $access['required_tier'],
+                    'message' => $access['message'],
                 ], 403);
-            }
-            if ($basket->user_id === null && $basketsLimit > 0) {
-                $curatedRank = Basket::where('is_active', true)
-                    ->whereNull('user_id')
-                    ->where('id', '<=', $basket->id)
-                    ->count();
-                if ($curatedRank > $basketsLimit) {
-                    return response()->json([
-                        'error' => 'Upgrade Required',
-                        'upgrade_required' => true,
-                        'feature' => 'baskets',
-                        'required_tier' => 'max',
-                        'message' => 'This thematic basket requires the Noor (Max) plan.',
-                    ], 403);
-                }
             }
         }
 

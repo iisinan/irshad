@@ -1,7 +1,12 @@
 class Basket {
   final int id;
   final String name;
+  final String? tagline;
   final String? description;
+  final String? category;
+  final String? riskLevel;
+  final String? rebalanceFrequency;
+  final String? minTier;
   final List<String> symbols;
   final bool isActive;
   final int? userId;
@@ -12,7 +17,12 @@ class Basket {
   Basket({
     required this.id,
     required this.name,
+    this.tagline,
     this.description,
+    this.category,
+    this.riskLevel,
+    this.rebalanceFrequency,
+    this.minTier,
     required this.symbols,
     required this.isActive,
     this.userId,
@@ -26,7 +36,12 @@ class Basket {
     return Basket(
       id: json['id'],
       name: json['name'],
-      description: json['description'],
+      tagline: json['tagline']?.toString(),
+      description: json['description']?.toString(),
+      category: json['category']?.toString(),
+      riskLevel: json['risk_level']?.toString(),
+      rebalanceFrequency: json['rebalance_frequency']?.toString(),
+      minTier: json['min_tier']?.toString(),
       symbols: List<String>.from(rawSymbols),
       isActive: json['is_active'] == 1 || json['is_active'] == true,
       userId: json['user_id'],
@@ -42,7 +57,12 @@ class Basket {
     return {
       'id': id,
       'name': name,
+      'tagline': tagline,
       'description': description,
+      'category': category,
+      'risk_level': riskLevel,
+      'rebalance_frequency': rebalanceFrequency,
+      'min_tier': minTier,
       'symbols': symbols,
       'is_active': isActive,
       'user_id': userId,

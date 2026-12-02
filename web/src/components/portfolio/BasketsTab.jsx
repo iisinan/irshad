@@ -479,9 +479,10 @@ export default function BasketsTab({ data, onUpgrade }) {
 
   // Filtered baskets
   const filteredBaskets = useMemo(() => {
-    if (activeFilter === 'irshad_thematic') return [];
+    if (activeFilter === 'irshad_thematic' && curatedCount === 0) return [];
     return baskets.filter(b => {
       if (activeFilter === 'custom' && b.user_id === null) return false;
+      if (activeFilter === 'irshad_thematic' && b.user_id !== null) return false;
 
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
@@ -493,7 +494,7 @@ export default function BasketsTab({ data, onUpgrade }) {
 
       return matchName || matchDesc || matchCategory || matchSymbol;
     });
-  }, [baskets, activeFilter, searchQuery]);
+  }, [baskets, curatedCount, activeFilter, searchQuery]);
 
   // Selected Basket details & constituent metrics
   const selectedDetails = useMemo(() => {
@@ -1188,7 +1189,7 @@ export default function BasketsTab({ data, onUpgrade }) {
               {[
                 { id: 'all', label: `All (${baskets.length})` },
                 { id: 'custom', label: `Custom (${customCount})` },
-                { id: 'irshad_thematic', label: 'Irshad Thematic', isNew: true },
+                { id: 'irshad_thematic', label: curatedCount > 0 ? `Irshad Thematic (${curatedCount})` : 'Irshad Thematic', isNew: curatedCount === 0 },
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -1250,7 +1251,7 @@ export default function BasketsTab({ data, onUpgrade }) {
           </div>
 
           {/* Baskets Grid */}
-          {activeFilter === 'irshad_thematic' ? (
+          {activeFilter === 'irshad_thematic' && curatedCount === 0 ? (
             <div id="irshad-thematic-section">
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -1498,8 +1499,8 @@ export default function BasketsTab({ data, onUpgrade }) {
               })}
             </div>
 
-            {/* In All tab, also show the Irshad Thematic preview below */}
-            {activeFilter === 'all' && !searchQuery.trim() && (
+            {/* In All tab, show Coming Soon preview only when no curated thematic baskets exist yet */}
+            {activeFilter === 'all' && curatedCount === 0 && !searchQuery.trim() && (
               <div id="irshad-thematic-section" style={{ marginTop: '48px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
                   <div>
