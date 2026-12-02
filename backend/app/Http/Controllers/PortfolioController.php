@@ -21,10 +21,7 @@ class PortfolioController extends Controller
 
     private function resolveSymbolAlias(string $symbol): string
     {
-        return match (strtoupper(trim($symbol))) {
-            'DANGOREF', 'DPRP' => 'DANGREF',
-            default => strtoupper(trim($symbol)),
-        };
+        return Company::resolveSymbolAlias($symbol);
     }
 
     /**
@@ -521,7 +518,7 @@ class PortfolioController extends Controller
                 'current_status' => 'doubtful',
                 'latest_price' => $price ?? 0.0,
                 'activity_reason' => 'User-added holding; pending compliance verification.',
-                'is_active' => true,
+                'is_active' => false,
                 'is_sec_registered' => false,
                 'asset_class' => 'equity',
             ]);
@@ -590,7 +587,7 @@ class PortfolioController extends Controller
             'average_buy_price' => $request->average_buy_price,
         ];
         if ($request->filled('symbol')) {
-            $newSymbol = strtoupper(trim($request->symbol));
+            $newSymbol = $this->resolveSymbolAlias($request->symbol);
             if ($newSymbol !== $holding->symbol) {
                 $duplicate = Holding::where('user_id', Auth::id())
                     ->where('symbol', $newSymbol)
@@ -654,7 +651,7 @@ class PortfolioController extends Controller
         if ($limit !== -1) {
             $existingCount = Holding::where('user_id', $userId)->count();
             // Count unique new symbols
-            $newSymbols = collect($request->holdings)->pluck('symbol')->map(fn($s) => strtoupper(trim($s)))->unique();
+            $newSymbols = collect($request->holdings)->pluck('symbol')->map(fn($s) => $this->resolveSymbolAlias((string) $s))->unique();
             $alreadyOwned = Holding::where('user_id', $userId)->whereIn('symbol', $newSymbols)->count();
             $newAdditions = $newSymbols->count() - $alreadyOwned;
             
@@ -695,7 +692,7 @@ class PortfolioController extends Controller
                     'current_status' => 'doubtful',
                     'latest_price' => $price ?? 0.0,
                     'activity_reason' => 'User-added / statement imported holding; pending compliance verification.',
-                    'is_active' => true,
+                    'is_active' => false,
                     'is_sec_registered' => false,
                     'asset_class' => 'equity',
                 ]);

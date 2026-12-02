@@ -21,6 +21,7 @@ class Company extends Model
         'fund_details',
         'name',
         'symbol',
+        'is_active',
         'is_sec_registered',
         'logo_url',
         'sector',
@@ -43,6 +44,19 @@ class Company extends Model
         'date_listed',
         'date_of_incorporation',
     ];
+
+    /**
+     * Normalize known ticker aliases and historical typos to canonical NGX symbols.
+     */
+    public static function resolveSymbolAlias(string $symbol): string
+    {
+        $normalized = strtoupper(trim($symbol));
+
+        return match ($normalized) {
+            'DANGR', 'DANGOREF', 'DPRP' => 'DANGREF',
+            default => $normalized,
+        };
+    }
 
     public function financials(): HasMany
     {

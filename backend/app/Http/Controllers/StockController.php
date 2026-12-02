@@ -41,7 +41,8 @@ class StockController extends Controller
         $page = request()->input('page', 1);
         $cacheKey = "stocks.index.page.{$page}";
         $stocks = $this->safeTaggedCache(['stocks'])->remember($cacheKey, 300, function () {
-            return Company::select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'fund_details', 'market_cap', 'pe_ratio'])
+            return Company::where('is_active', true)
+                ->select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'fund_details', 'market_cap', 'pe_ratio'])
                 ->with('aaoifiScreening')
                 ->orderBy('symbol', 'asc')
                 ->paginate(20)
@@ -89,10 +90,7 @@ class StockController extends Controller
 
     private function resolveSymbolAlias(string $symbol): string
     {
-        return match (strtoupper(trim($symbol))) {
-            'DANGOREF', 'DPRP' => 'DANGREF',
-            default => $symbol,
-        };
+        return Company::resolveSymbolAlias($symbol);
     }
 
     /**
@@ -259,7 +257,8 @@ class StockController extends Controller
     {
         $query = substr(trim($request->get('q', $request->get('query', ''))), 0, 100);
 
-        $stocks = Company::select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'fund_details'])
+        $stocks = Company::where('is_active', true)
+            ->select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'fund_details'])
             ->whereNotNull('latest_price')
             ->where('latest_price', '>', 0)
             ->where(function ($q) use ($query) {
@@ -287,7 +286,7 @@ class StockController extends Controller
         $cacheKey = 'stocks.ngx_'.md5(json_encode($allowedParams));
 
         $stocks = $this->safeTaggedCache(['stocks'])->remember($cacheKey, 300, function () use ($request) {
-            $query = Company::select([
+            $query = Company::where('is_active', true)->select([
                 'id', 'name', 'symbol', 'sector', 'current_status', 'asset_class',
                 'latest_price', 'price_change', 'price_change_pct',
                 'market_cap', 'pe_ratio', 'eps', 'logo_url', 'fund_details',

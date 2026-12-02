@@ -46,6 +46,7 @@ class InstitutionController extends Controller
         'DANGOTE CEMENT' => 'DANGCEM',
         'DANGOTE CEMENT PLC' => 'DANGCEM',
         'DANGREF' => 'DANGREF',
+        'DANGR' => 'DANGREF',
         'DANGOREF' => 'DANGREF',
         'DANGOTE REFINERY' => 'DANGREF',
         'DANGOTE PETROLEUM REFINERY' => 'DANGREF',

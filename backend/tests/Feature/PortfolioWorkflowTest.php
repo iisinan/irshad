@@ -207,4 +207,35 @@ class PortfolioWorkflowTest extends TestCase
         $this->assertDatabaseMissing('holdings', ['id' => $first->id]);
         $this->assertFalse(Cache::has("portfolio_data_{$user->id}"));
     }
+
+    public function test_dangr_resolves_to_dangref_and_auto_created_tickers_stay_inactive(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $dangref = $this->makeCompany('DANGREF', 'halal', 617.02);
+
+        Sanctum::actingAs($user);
+
+        // Adding DANGR resolves to canonical DANGREF instead of creating a duplicate company
+        $this->postJson('/api/v1/portfolio/bulk', [
+            'holdings' => [
+                ['symbol' => 'DANGR', 'shares' => 10, 'average_buy_price' => 550],
+                ['symbol' => 'NEWXYZ', 'shares' => 5, 'average_buy_price' => 25],
+            ],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('holdings', [
+            'user_id' => $user->id,
+            'symbol' => 'DANGREF',
+        ]);
+        $this->assertDatabaseMissing('companies', ['symbol' => 'DANGR']);
+
+        $autoCreated = Company::where('symbol', 'NEWXYZ')->firstOrFail();
+        $this->assertFalse((bool) $autoCreated->is_active);
+
+        // Public market endpoints only return active companies
+        $ngxList = $this->getJson('/api/v1/stocks/ngx')->assertOk();
+        $symbols = collect($ngxList->json('data.data') ?? $ngxList->json('data'))->pluck('symbol')->all();
+        $this->assertContains($dangref->symbol, $symbols);
+        $this->assertNotContains('NEWXYZ', $symbols);
+    }
 }
