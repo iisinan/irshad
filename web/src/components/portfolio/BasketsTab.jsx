@@ -831,14 +831,6 @@ export default function BasketsTab({ data, onUpgrade }) {
 
                     <div style={{ maxWidth: '640px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' }}>
-                        <span style={{
-                          padding: '3px 10px', borderRadius: '20px',
-                          background: meta.bg, color: meta.color,
-                          fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px'
-                        }}>
-                          {meta.label}
-                        </span>
-
                         {selectedBasket.user_id === null ? (
                           <span style={{
                             display: 'inline-flex', alignItems: 'center', gap: '4px',
@@ -1376,14 +1368,6 @@ export default function BasketsTab({ data, onUpgrade }) {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{
-                            padding: '3px 10px', borderRadius: '14px',
-                            background: meta.bg, color: meta.color,
-                            fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase'
-                          }}>
-                            {meta.label}
-                          </span>
-
                           {basket.user_id === null ? (
                             <span style={{
                               padding: '3px 8px', borderRadius: '14px',
