@@ -1107,7 +1107,7 @@ export default function BasketsTab({ data, onUpgrade }) {
                   onMouseLeave={e => e.currentTarget.style.transform = 'none'}
                 >
                   <Sparkles size={18} color={activeFilter === 'irshad_thematic' ? '#fef08a' : 'var(--primary)'} />
-                  <span>Irshad Thematic Basket</span>
+                  <span>Basket of the Month</span>
                   <span style={{
                     fontSize: '0.65rem',
                     padding: '2px 8px',
