@@ -780,25 +780,6 @@ export default function BasketsTab({ data, onUpgrade }) {
                   </button>
                 </>
               )}
-
-              <button
-                onClick={() => {
-                  setInvestAmount('');
-                  setShowInvestModal(true);
-                }}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '8px',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, #166534 100%)',
-                  border: 'none', borderRadius: '12px', padding: '11px 22px',
-                  color: 'white', fontWeight: 800, fontSize: '0.88rem',
-                  cursor: 'pointer', transition: 'all 0.2s',
-                  boxShadow: '0 8px 20px rgba(21, 128, 61, 0.25)'
-                }}
-                onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-                onMouseLeave={e => e.currentTarget.style.transform = 'none'}
-              >
-                <Wallet size={16} /> Invest in Basket
-              </button>
             </div>
           </div>
 
