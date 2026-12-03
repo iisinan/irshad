@@ -1108,6 +1108,19 @@ export default function BasketsTab({ data, onUpgrade }) {
                 >
                   <Sparkles size={18} color={activeFilter === 'irshad_thematic' ? '#fef08a' : 'var(--primary)'} />
                   <span>Irshad Thematic Basket</span>
+                  <span style={{
+                    fontSize: '0.65rem',
+                    padding: '2px 8px',
+                    borderRadius: '20px',
+                    background: activeFilter === 'irshad_thematic' ? 'rgba(255,255,255,0.2)' : 'rgba(21, 128, 61, 0.12)',
+                    color: activeFilter === 'irshad_thematic' ? '#86efac' : '#15803d',
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.4px',
+                    marginLeft: '4px'
+                  }}>
+                    Live
+                  </span>
                 </button>
               </div>
             </div>
