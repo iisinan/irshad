@@ -178,6 +178,18 @@ class AdminCampaignAndThematicBasketTest extends TestCase
         Mail::assertSent(AdminBroadcastEmail::class, fn ($mail) => $mail->hasTo('noor@gmail.com') && $mail->basket?->id === $proBasketId);
         Mail::assertNotSent(AdminBroadcastEmail::class, fn ($mail) => $mail->hasTo('miftah@gmail.com'));
 
+        $rendered = (new AdminBroadcastEmail(
+            $rawdha,
+            'New Basket Live: Irshad Halal Banking Free',
+            'We just launched a new curated basket for eligible members.',
+            'Explore Thematic Baskets',
+            '/portfolio#baskets',
+            Basket::findOrFail($proBasketId)
+        ))->render();
+        $this->assertStringContainsString('2 AAOIFI-Screened NGX Equities', $rendered);
+        $this->assertStringNotContainsString('JAIZBANK', $rendered);
+        $this->assertStringNotContainsString('MTNN', $rendered);
+
         // 4. Plan access checks:
         // Miftah sees both locked
         Sanctum::actingAs($miftah);

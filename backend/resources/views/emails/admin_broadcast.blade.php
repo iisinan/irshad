@@ -17,7 +17,7 @@
 <br><br>{{ $basket->description }}
 @endif
 @if(!empty($basketSymbols))
-<br><br>**Included AAOIFI-Screened Stocks:** {{ implode(', ', $basketSymbols) }}
+<br><br>**Constituents:** {{ count($basketSymbols) }} AAOIFI-Screened NGX Equities
 @endif
 </x-mail::panel>
 @endif

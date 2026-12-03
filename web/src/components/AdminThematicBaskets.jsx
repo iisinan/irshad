@@ -163,8 +163,8 @@ export default function AdminThematicBaskets() {
       `We have published a new curated Irshad Thematic Basket: ${basket.name}.\n\n` +
       `${basket.description || 'Built from AAOIFI Shariah-compliant NGX equities curated by our research team.'}\n\n` +
       `Eligible Plans: ${tierNote}\n` +
-      `Constituents (${symsList.length}): ${symsList.join(', ')}\n\n` +
-      `Open Portfolio -> Investing Baskets in Irshad to inspect constituent ratios and invest in one click.`
+      `Constituents: ${symsList.length} AAOIFI-Screened NGX Equities\n\n` +
+      `Open Portfolio -> Investing Baskets in Irshad to view the constituent companies, inspect screening metrics, and invest in one click.`
     );
     setAlsoNotifyInApp(true);
   };
@@ -654,7 +654,7 @@ export default function AdminThematicBaskets() {
                   {emailJustCreated ? 'Basket Created! Attach Email Announcement' : `Email Users About "${emailBasket.name}"`}
                 </h3>
                 <p style={{ margin: '3px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  The basket card and included tickers will automatically appear inside the email.
+                  The basket summary card will automatically appear inside the email (constituents remain hidden in the email).
                 </p>
               </div>
               <button type="button" onClick={() => setEmailBasket(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
