@@ -17,8 +17,8 @@ class AdminBroadcastEmail extends Mailable
     public User $user;
     public string $emailSubject;
     public string $emailBody;
-    public ?string $ctaLabel;
-    public ?string $ctaUrl;
+    protected ?string $ctaLabel;
+    protected ?string $ctaUrl;
     public ?Basket $basket;
 
     public function __construct(

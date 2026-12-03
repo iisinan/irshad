@@ -187,6 +187,7 @@ class AdminCampaignAndThematicBasketTest extends TestCase
             Basket::findOrFail($proBasketId)
         ))->render();
         $this->assertStringContainsString('2 AAOIFI-Screened NGX Equities', $rendered);
+        $this->assertStringContainsString('https://iirshad.com/portfolio#baskets', $rendered);
         $this->assertStringNotContainsString('JAIZBANK', $rendered);
         $this->assertStringNotContainsString('MTNN', $rendered);
 
