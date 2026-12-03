@@ -398,6 +398,10 @@ function App() {
                   <Route path="/rizq-planner" element={<RizqPlannerTab standalone={true} />} />
                   <Route path="/market" element={<Navigate to="/portfolio" replace />} />
                   <Route path="/market/:symbol" element={<NavigateToAaoifi />} />
+                  <Route path="/stocks/:symbol" element={<NavigateToAaoifi />} />
+                  <Route path="/stocks/:symbol/aaoifi" element={<NavigateToAaoifi />} />
+                  <Route path="/stock/:symbol" element={<NavigateToAaoifi />} />
+                  <Route path="/stock/:symbol/aaoifi" element={<NavigateToAaoifi />} />
                   <Route path="/market/:symbol/aaoifi" element={
                     <DashboardLayout><AaoifiScreening /></DashboardLayout>
                   } />

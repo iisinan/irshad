@@ -996,7 +996,7 @@ export default function BasketsTab({ data, onUpgrade }) {
 
                         <td style={{ padding: '16px 14px', textAlign: 'right' }}>
                           <Link
-                            to={`/stocks/${st.symbol}`}
+                            to={`/market/${st.symbol}/aaoifi`}
                             style={{
                               display: 'inline-flex', alignItems: 'center', gap: '5px',
                               padding: '6px 12px', borderRadius: '8px',
