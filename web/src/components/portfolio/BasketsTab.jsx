@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   Layers, Search, ArrowLeft, ArrowRight, Plus, Check, X, Wallet, Edit2, Trash2,
-  ShieldCheck, Sparkles, TrendingUp, TrendingDown, Info,
+  ShieldCheck, Sparkles, TrendingUp, TrendingDown,
   ChevronRight, Award, Leaf, Zap, ShoppingBag, Hammer, Coins,
   ExternalLink, CheckCircle2, RefreshCw, Lock
 } from 'lucide-react';
@@ -1015,20 +1015,6 @@ export default function BasketsTab({ data, onUpgrade }) {
                   })}
                 </tbody>
               </table>
-            </div>
-
-            {/* Bottom Strategy Explanation Card */}
-            <div style={{
-              marginTop: '24px', padding: '18px 20px', borderRadius: '16px',
-              background: 'var(--bg-section)', border: '1px solid var(--border)',
-              display: 'flex', gap: '14px', alignItems: 'flex-start'
-            }}>
-              <Info size={18} color="var(--primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                <strong style={{ color: 'var(--text-dark)' }}>How Basket Execution Works:</strong> When you invest in this thematic basket,
-                your capital is equally allocated across all active Shariah-compliant constituent equities. Orders are executed in whole shares
-                directly through your linked broker account, and fractional uninvested balances remain safely in your cash balance.
-              </div>
             </div>
           </div>
         </div>
