@@ -6,6 +6,7 @@ use App\Models\Basket;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -40,6 +41,8 @@ class AdminBroadcastEmail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
+            from: new Address('support@iirshad.com', 'Irshad'),
+            replyTo: [new Address('support@iirshad.com', 'Irshad Support')],
             subject: $this->emailSubject,
         );
     }
@@ -78,7 +81,8 @@ class AdminBroadcastEmail extends Mailable
         }
 
         return new Content(
-            markdown: 'emails.admin_broadcast',
+            view: 'emails.admin_broadcast',
+            text: 'emails.admin_broadcast_text',
             with: [
                 'firstName' => $firstName,
                 'bodyParagraphs' => preg_split("/\r\n|\n|\r/", trim($this->emailBody)),

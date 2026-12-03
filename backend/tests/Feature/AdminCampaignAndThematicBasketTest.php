@@ -73,6 +73,12 @@ class AdminCampaignAndThematicBasketTest extends TestCase
         $miftah = User::factory()->create(['role' => 'user', 'email' => 'miftah@gmail.com', 'email_verified_at' => now()]);
         $rawdha = User::factory()->create(['role' => 'user', 'email' => 'rawdha@gmail.com', 'email_verified_at' => now()]);
         $noor = User::factory()->create(['role' => 'user', 'email' => 'noor@gmail.com', 'email_verified_at' => now()]);
+        $bounced = User::factory()->create([
+            'role' => 'user',
+            'email' => 'bounced@gmail.com',
+            'email_verified_at' => now(),
+            'preferences' => ['email_bounced' => true],
+        ]);
         $synthetic = User::factory()->create(['role' => 'user', 'email' => 'fakeuser@example.com', 'email_verified_at' => now()]);
         $institution = User::factory()->create(['role' => 'institution', 'email' => 'desk@fund.com', 'email_verified_at' => now()]);
 
@@ -85,11 +91,11 @@ class AdminCampaignAndThematicBasketTest extends TestCase
         $audiencesRes = $this->getJson('/api/v1/admin/campaigns/audiences')->assertOk();
         $audiences = collect($audiencesRes->json('data.audiences'))->keyBy('key');
 
-        $this->assertSame(2, $audiences['miftah']['count']); // miftah + synthetic
+        $this->assertSame(3, $audiences['miftah']['count']); // miftah + bounced + synthetic
         $this->assertSame(1, $audiences['rawdha']['count']);
         $this->assertSame(1, $audiences['noor']['count']);
         $this->assertSame(2, $audiences['rawdha_noor']['count']);
-        $this->assertSame(4, $audiences['all']['count']);
+        $this->assertSame(5, $audiences['all']['count']);
         $this->assertSame(1, $audiences['institution']['count']);
 
         // Send to Rawdha group only
@@ -110,14 +116,14 @@ class AdminCampaignAndThematicBasketTest extends TestCase
             'title' => 'Rawdha Exclusive Update',
         ]);
 
-        // Send to All Investors -> sends to miftah, rawdha, noor; skips @example.com; excludes institution/admin
+        // Send to All Investors -> sends to miftah, rawdha, noor; skips @example.com & bounced; excludes institution/admin
         $this->postJson('/api/v1/admin/campaigns/send', [
             'subject' => 'Monthly Market Dispatch',
             'body' => 'Assalamu alaykum investors.',
             'recipient_group' => 'all',
         ])->assertOk()
           ->assertJsonPath('data.sent_count', 3)
-          ->assertJsonPath('data.skipped_count', 1);
+          ->assertJsonPath('data.skipped_count', 2);
 
         $this->assertDatabaseCount('admin_email_campaigns', 2);
         $this->assertSame(1, AdminEmailCampaign::where('recipient_group', 'rawdha')->count());

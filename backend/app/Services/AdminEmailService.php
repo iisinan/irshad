@@ -182,6 +182,14 @@ class AdminEmailService
                 continue;
             }
 
+            if ($group !== 'custom') {
+                $prefs = is_array($recipient->preferences) ? $recipient->preferences : [];
+                if (! empty($prefs['email_bounced']) || ! empty($prefs['email_unsubscribed'])) {
+                    $skipped++;
+                    continue;
+                }
+            }
+
             if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $skipped++;
                 continue;
