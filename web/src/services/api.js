@@ -469,9 +469,15 @@ export const deleteTickerNews = async (symbol, newsId) => {
   return response.data;
 };
 
-export const uploadTickerVideo = async (symbol, formData) => {
+export const uploadTickerVideo = async (symbol, formData, onProgress) => {
   const response = await api.post(`/admin/stocks/${symbol}/video`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (progressEvent) => {
+      if (onProgress && progressEvent.total) {
+        const pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        onProgress(pct, progressEvent.loaded, progressEvent.total);
+      }
+    },
   });
   return response.data;
 };

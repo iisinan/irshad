@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
-import { ArrowLeft, Save, Plus, Trash2, Activity, Info, Newspaper, Video, Upload, X, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, Activity, Info, Newspaper, Video, Upload, X, ChevronRight, CheckCircle, Lock, Unlock, Loader2 } from 'lucide-react';
 import api, { updateTickerAbout, addTickerNews, deleteTickerNews, overrideStockStatus, uploadTickerVideo, deleteTickerVideo } from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -32,6 +32,10 @@ export default function AdminTickerEditor() {
   const [videoForm, setVideoForm] = useState({ video_title: '', video_url: '' });
   const [videoFile, setVideoFile] = useState(null);
   const [videoUploadMode, setVideoUploadMode] = useState('file'); // 'file' | 'url'
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState('idle'); // 'idle' | 'uploading' | 'processing' | 'done' | 'error'
+  const [uploadStats, setUploadStats] = useState({ loaded: 0, total: 0 });
+  const [isDraggingVideo, setIsDraggingVideo] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -169,6 +173,9 @@ export default function AdminTickerEditor() {
     }
 
     setSaving(true);
+    setUploadProgress(0);
+    setUploadStats({ loaded: 0, total: videoFile?.size || 0 });
+    setUploadPhase(videoUploadMode === 'file' && videoFile ? 'uploading' : 'processing');
     try {
       const formData = new FormData();
       formData.append('video_title', videoForm.video_title || `${symbol} Video Analysis`);
@@ -178,11 +185,20 @@ export default function AdminTickerEditor() {
         formData.append('video_url', videoForm.video_url.trim());
       }
 
-      await uploadTickerVideo(symbol, formData);
+      await uploadTickerVideo(symbol, formData, (pct, loaded, total) => {
+        setUploadProgress(pct);
+        setUploadStats({ loaded, total });
+        if (pct >= 100) {
+          setUploadPhase('processing');
+        }
+      });
+      setUploadPhase('done');
+      setUploadProgress(100);
       toast.success('Ticker video saved! Visible to Rawdha & Noor users.');
       setVideoFile(null);
       loadData();
     } catch (err) {
+      setUploadPhase('error');
       toast.error(err.response?.data?.message || 'Failed to save ticker video');
     } finally {
       setSaving(false);
@@ -603,24 +619,39 @@ export default function AdminTickerEditor() {
           {/* TAB 5: VIDEO */}
           {activeTab === 'video' && (
             <form onSubmit={handleSaveVideo} style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
                 <div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dark)' }}>Attach Ticker Video</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    Shown on the ticker card across Web & Mobile. Locked for Miftah users — unlocked for Rawdha & Noor plans.
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-dark)' }}>Attach Ticker Video</div>
+                    <span style={{
+                      fontSize: '0.7rem', fontWeight: 800, padding: '3px 10px', borderRadius: '100px',
+                      background: stock.video_url ? 'var(--halal-bg)' : 'var(--bg-section)',
+                      color: stock.video_url ? 'var(--halal)' : 'var(--text-muted)',
+                      border: '1px solid var(--border)',
+                    }}>
+                      {stock.video_url ? '● Video Attached' : '○ No Video'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', fontWeight: 700, padding: '4px 10px', borderRadius: '8px', background: 'rgba(217,119,6,0.1)', color: '#D97706' }}>
+                      <Lock size={12} /> Miftah: Locked
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', fontWeight: 700, padding: '4px 10px', borderRadius: '8px', background: 'var(--halal-bg)', color: 'var(--halal)' }}>
+                      <Unlock size={12} /> Rawdha & Noor: Unlocked
+                    </span>
                   </div>
                 </div>
                 {stock.video_url && (
                   <button type="button" onClick={handleDeleteVideo} disabled={saving}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '10px', border: '1px solid var(--non-compliant)', background: 'var(--non-compliant-bg)', color: 'var(--non-compliant)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 16px', borderRadius: '10px', border: '1px solid var(--non-compliant)', background: 'var(--non-compliant-bg)', color: 'var(--non-compliant)', fontWeight: 700, fontSize: '0.78rem', cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1 }}>
                     <Trash2 size={14} /> Remove Video
                   </button>
                 )}
               </div>
 
               {stock.video_url && (
-                <div style={{ borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--border)', background: '#000' }}>
-                  <video controls playsInline preload="metadata" src={stock.video_url} style={{ width: '100%', maxHeight: '320px', display: 'block' }} />
+                <div style={{ borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--border)', background: '#000', boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}>
+                  <video controls playsInline preload="metadata" src={stock.video_url} style={{ width: '100%', maxHeight: '340px', display: 'block' }} />
                 </div>
               )}
 
@@ -628,50 +659,141 @@ export default function AdminTickerEditor() {
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '6px' }}>Video Title</label>
                 <input
                   type="text"
+                  disabled={saving}
                   value={videoForm.video_title}
                   onChange={e => setVideoForm(prev => ({ ...prev, video_title: e.target.value }))}
                   placeholder={`${symbol} Video Analysis`}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.88rem' }}
+                  style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.88rem', opacity: saving ? 0.7 : 1 }}
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button type="button" onClick={() => setVideoUploadMode('file')}
-                  style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid var(--border)', background: videoUploadMode === 'file' ? 'var(--primary)' : 'var(--bg-section)', color: videoUploadMode === 'file' ? '#fff' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>
+              <div style={{ display: 'inline-flex', gap: '6px', padding: '4px', borderRadius: '12px', background: 'var(--bg-section)', border: '1px solid var(--border)', width: 'fit-content' }}>
+                <button type="button" disabled={saving} onClick={() => setVideoUploadMode('file')}
+                  style={{ padding: '8px 16px', borderRadius: '9px', border: 'none', background: videoUploadMode === 'file' ? 'var(--primary)' : 'transparent', color: videoUploadMode === 'file' ? '#fff' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.8rem', cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s' }}>
                   Upload Video File
                 </button>
-                <button type="button" onClick={() => setVideoUploadMode('url')}
-                  style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid var(--border)', background: videoUploadMode === 'url' ? 'var(--primary)' : 'var(--bg-section)', color: videoUploadMode === 'url' ? '#fff' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>
+                <button type="button" disabled={saving} onClick={() => setVideoUploadMode('url')}
+                  style={{ padding: '8px 16px', borderRadius: '9px', border: 'none', background: videoUploadMode === 'url' ? 'var(--primary)' : 'transparent', color: videoUploadMode === 'url' ? '#fff' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.8rem', cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s' }}>
                   External Video URL
                 </button>
               </div>
 
               {videoUploadMode === 'file' ? (
-                <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '28px 20px', borderRadius: '16px', border: '1.5px dashed var(--border)', background: 'var(--bg-section)', cursor: 'pointer' }}>
-                  <Upload size={22} color="var(--primary)" />
-                  <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-dark)' }}>
-                    {videoFile ? videoFile.name : 'Click to select video file'}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>MP4, MOV, WEBM, AVI, MKV up to 100MB</span>
-                  <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-msvideo,.mkv" style={{ display: 'none' }}
-                    onChange={e => setVideoFile(e.target.files?.[0] || null)} />
-                </label>
+                <div
+                  onDragOver={(e) => { e.preventDefault(); if (!saving) setIsDraggingVideo(true); }}
+                  onDragLeave={() => setIsDraggingVideo(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingVideo(false);
+                    if (saving) return;
+                    const dropped = e.dataTransfer.files?.[0];
+                    if (dropped) {
+                      setVideoFile(dropped);
+                      setUploadPhase('idle');
+                      setUploadProgress(0);
+                    }
+                  }}
+                >
+                  <label style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                    padding: '32px 20px', borderRadius: '16px',
+                    border: `1.5px dashed ${isDraggingVideo ? 'var(--primary)' : videoFile ? 'var(--primary)' : 'var(--border)'}`,
+                    background: isDraggingVideo ? 'var(--primary-50)' : 'var(--bg-section)',
+                    cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s', opacity: saving ? 0.7 : 1,
+                  }}>
+                    <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--primary-50)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Upload size={20} />
+                    </div>
+                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark)', textAlign: 'center' }}>
+                      {videoFile ? videoFile.name : 'Click or drag & drop a video file'}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      {videoFile
+                        ? `${(videoFile.size / (1024 * 1024)).toFixed(2)} MB selected`
+                        : 'MP4, MOV, WEBM, AVI, MKV up to 100MB'}
+                    </span>
+                    <input
+                      type="file"
+                      disabled={saving}
+                      accept="video/mp4,video/quicktime,video/webm,video/x-msvideo,.mkv"
+                      style={{ display: 'none' }}
+                      onChange={e => {
+                        setVideoFile(e.target.files?.[0] || null);
+                        setUploadPhase('idle');
+                        setUploadProgress(0);
+                      }}
+                    />
+                  </label>
+                  {videoFile && !saving && (
+                    <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+                      <button type="button" onClick={() => setVideoFile(null)}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                        <X size={13} /> Clear selected file
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '6px' }}>Video URL</label>
                   <input
                     type="url"
+                    disabled={saving}
                     value={videoForm.video_url}
                     onChange={e => setVideoForm(prev => ({ ...prev, video_url: e.target.value }))}
                     placeholder="https://..."
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.88rem' }}
+                    style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.88rem', opacity: saving ? 0.7 : 1 }}
                   />
                 </div>
               )}
 
+              {/* Upload Progress & Status Bar */}
+              {(saving || uploadPhase === 'done' || uploadPhase === 'error') && (
+                <div style={{
+                  padding: '16px 18px', borderRadius: '14px',
+                  border: `1px solid ${uploadPhase === 'error' ? 'var(--non-compliant)' : uploadPhase === 'done' ? 'var(--halal)' : 'var(--border)'}`,
+                  background: uploadPhase === 'error' ? 'var(--non-compliant-bg)' : uploadPhase === 'done' ? 'var(--halal-bg)' : 'var(--bg-section)',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: saving ? '10px' : 0, gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 700, color: uploadPhase === 'error' ? 'var(--non-compliant)' : uploadPhase === 'done' ? 'var(--halal)' : 'var(--text-dark)' }}>
+                      {saving && <Loader2 size={15} className="animate-spin" style={{ animation: 'spin 1s linear infinite' }} />}
+                      {uploadPhase === 'done' && <CheckCircle size={15} />}
+                      <span>
+                        {uploadPhase === 'uploading' && `Uploading video to server... ${uploadProgress}%`}
+                        {uploadPhase === 'processing' && 'Finalizing & storing video in Cloudflare R2...'}
+                        {uploadPhase === 'done' && 'Video uploaded and live for Rawdha & Noor users!'}
+                        {uploadPhase === 'error' && 'Upload failed. Please check the file size/format and try again.'}
+                      </span>
+                    </div>
+                    {saving && uploadStats.total > 0 && (
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                        {(uploadStats.loaded / (1024 * 1024)).toFixed(1)} / {(uploadStats.total / (1024 * 1024)).toFixed(1)} MB
+                      </span>
+                    )}
+                  </div>
+                  {saving && (
+                    <div style={{ width: '100%', height: '8px', borderRadius: '100px', background: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+                      <div style={{
+                        width: `${uploadPhase === 'processing' ? 100 : uploadProgress}%`,
+                        height: '100%',
+                        borderRadius: '100px',
+                        background: 'var(--primary)',
+                        transition: 'width 0.25s ease',
+                        opacity: uploadPhase === 'processing' ? 0.75 : 1,
+                      }} />
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
-                <button type="submit" disabled={saving} className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 24px', fontSize: '0.88rem', opacity: saving ? 0.7 : 1 }}>
-                  <Save size={16} /> {saving ? 'Uploading...' : 'Save Ticker Video'}
+                <button type="submit" disabled={saving} className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 24px', fontSize: '0.88rem', opacity: saving ? 0.75 : 1, cursor: saving ? 'not-allowed' : 'pointer' }}>
+                  {saving ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <Save size={16} />}
+                  {uploadPhase === 'uploading'
+                    ? `Uploading ${uploadProgress}%...`
+                    : uploadPhase === 'processing'
+                      ? 'Storing in R2...'
+                      : 'Save Ticker Video'}
                 </button>
               </div>
             </form>
