@@ -9,6 +9,7 @@ Artisan::command('inspire', function () {
 
 use Illuminate\Support\Facades\Schedule;
 
+Schedule::command('app:sync-live-prices')->timezone('Africa/Lagos')->weekdays()->between('09:30', '15:30')->everyTwoMinutes()->withoutOverlapping()->description('[Irshad] Live Price Sync (NGX Trading Hours)');
 Schedule::command('app:sync-market-data')->timezone('Africa/Lagos')->dailyAt('15:30')->withoutOverlapping()->description('[Irshad] Market Data Sync (NGX Close — 3:30 PM)')->emailOutputTo('iirshad2026@gmail.com');
 Schedule::command('app:sync-market-data')->twiceDaily(10, 22)->withoutOverlapping()->description('[Irshad] Market Data Sync (Twice Daily)')->emailOutputTo('iirshad2026@gmail.com');
 
