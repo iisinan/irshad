@@ -1,15 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, Sparkles, X } from 'lucide-react';
 import { fetchGalleryImages } from '../services/api';
 
-const SLIDE_DURATION_MS = 5500;
+const SLIDE_DURATION_MS = 4500;
+const SWIPE_THRESHOLD_PX = 40;
 
 export default function LandingGallery() {
   const [slides, setSlides] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const dragStartX = useRef(null);
+  const didSwipe = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -37,6 +40,25 @@ export default function LandingGallery() {
 
   const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
   const goPrev = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+
+  const handlePointerStart = (clientX) => {
+    dragStartX.current = clientX;
+    didSwipe.current = false;
+  };
+
+  const handlePointerEnd = (clientX) => {
+    if (dragStartX.current === null || count <= 1) {
+      dragStartX.current = null;
+      return;
+    }
+    const deltaX = clientX - dragStartX.current;
+    dragStartX.current = null;
+    if (Math.abs(deltaX) >= SWIPE_THRESHOLD_PX) {
+      didSwipe.current = true;
+      if (deltaX < 0) goNext();
+      else goPrev();
+    }
+  };
 
   useEffect(() => {
     if (count <= 1 || isPaused || lightboxOpen) return undefined;
@@ -105,11 +127,7 @@ export default function LandingGallery() {
         )}
       </div>
 
-      <div
-        className="lp-gallery-frame"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-      >
+      <div className="lp-gallery-frame">
         {/* Ambient blurred glow behind stage */}
         <div
           className="lp-gallery-ambient"
@@ -120,11 +138,31 @@ export default function LandingGallery() {
         {/* Main Slideshow Viewport */}
         <div
           className="lp-gallery-stage"
-          onClick={() => setLightboxOpen(true)}
+          onTouchStart={(e) => handlePointerStart(e.touches[0].clientX)}
+          onTouchEnd={(e) => handlePointerEnd(e.changedTouches[0].clientX)}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse') handlePointerStart(e.clientX);
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType === 'mouse') handlePointerEnd(e.clientX);
+          }}
+          onClick={() => {
+            if (didSwipe.current) {
+              didSwipe.current = false;
+              return;
+            }
+            setLightboxOpen(true);
+          }}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              goNext();
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              goPrev();
+            } else if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               setLightboxOpen(true);
             }
@@ -150,6 +188,34 @@ export default function LandingGallery() {
           })}
 
           <div className="lp-gallery-scrim" aria-hidden="true" />
+
+          {/* On-stage Prev / Next arrows */}
+          {count > 1 && (
+            <>
+              <button
+                type="button"
+                className="lp-gallery-stage-nav is-prev"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goPrev();
+                }}
+                aria-label="Previous slide"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <button
+                type="button"
+                className="lp-gallery-stage-nav is-next"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goNext();
+                }}
+                aria-label="Next slide"
+              >
+                <ChevronRight size={20} />
+              </button>
+            </>
+          )}
 
           {/* Expand button */}
           <button
@@ -217,7 +283,15 @@ export default function LandingGallery() {
         createPortal(
           <div
             className="lp-gallery-lightbox"
-            onClick={() => setLightboxOpen(false)}
+            onClick={() => {
+              if (didSwipe.current) {
+                didSwipe.current = false;
+                return;
+              }
+              setLightboxOpen(false);
+            }}
+            onTouchStart={(e) => handlePointerStart(e.touches[0].clientX)}
+            onTouchEnd={(e) => handlePointerEnd(e.changedTouches[0].clientX)}
             role="dialog"
             aria-modal="true"
             aria-label={current.title || 'Gallery viewer'}
