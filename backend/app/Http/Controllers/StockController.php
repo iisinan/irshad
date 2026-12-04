@@ -248,6 +248,18 @@ class StockController extends Controller
             $stockArray['screen_usage'] = \App\Services\SubscriptionService::getUsageSummary($user)['stock_screens_per_month'];
         }
 
+        // Gate ticker video: only visible to Rawdha ('pro'), Noor ('max'), or admin/scholar
+        $hasVideo = !empty($stockArray['video_url']);
+        $canWatchVideo = $user && (
+            in_array($user->role, ['admin', 'scholar']) ||
+            in_array($user->tier?->slug, ['pro', 'max'])
+        );
+        $stockArray['has_video'] = $hasVideo;
+        $stockArray['video_locked'] = $hasVideo && !$canWatchVideo;
+        if (!$canWatchVideo) {
+            $stockArray['video_url'] = null;
+        }
+
         return $this->success($stockArray);
     }
 

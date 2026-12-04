@@ -24,6 +24,8 @@ class Company extends Model
         'is_active',
         'is_sec_registered',
         'logo_url',
+        'video_url',
+        'video_title',
         'sector',
         'industry',
         'business_type',

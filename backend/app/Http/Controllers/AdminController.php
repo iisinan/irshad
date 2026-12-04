@@ -19,7 +19,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class AdminController extends Controller
 {
@@ -355,6 +357,117 @@ class AdminController extends Controller
         Cache::tags(['stocks'])->flush();
 
         return $this->success(null, 'News deleted successfully');
+    }
+
+    /**
+     * Upload or attach a video to a Ticker (admin only).
+     */
+    public function uploadTickerVideo(Request $request, $symbol)
+    {
+        $company = Company::where('symbol', strtoupper($symbol))->firstOrFail();
+
+        $validator = Validator::make($request->all(), [
+            'file' => 'required_without:video_url|nullable|file|max:102400|mimes:mp4,mov,avi,webm,mkv',
+            'video_url' => 'required_without:file|nullable|url|max:1000',
+            'video_title' => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $oldUrl = $company->video_url;
+        $newUrl = $request->input('video_url');
+
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'mp4');
+            $filename = Str::random(40).'.'.$ext;
+
+            Storage::disk('s3')->putFileAs('ticker-videos', $file, $filename, [
+                'ContentType' => $file->getMimeType() ?: 'video/mp4',
+            ]);
+
+            $base = rtrim($request->getSchemeAndHttpHost(), '/');
+            if (str_starts_with($base, 'http://') && ! preg_match('#^http://(localhost|127\.0\.0\.1)(:\d+)?$#i', $base)) {
+                $base = 'https://'.substr($base, 7);
+            }
+
+            $newUrl = $base.'/api/v1/stocks/media/'.$filename;
+        }
+
+        // Remove previous managed R2 video if replaced
+        if ($oldUrl && $oldUrl !== $newUrl && preg_match('#/api/v1/stocks/media/([A-Za-z0-9._-]+)$#', $oldUrl, $m)) {
+            Storage::disk('s3')->delete('ticker-videos/'.$m[1]);
+        }
+
+        $company->update([
+            'video_url' => $newUrl,
+            'video_title' => $request->input('video_title') ?: ($company->symbol.' Video Analysis'),
+        ]);
+
+        try {
+            if (Cache::supportsTags()) {
+                Cache::tags(['stocks'])->flush();
+            } else {
+                Cache::forget("stocks.show.full.{$company->symbol}");
+                Cache::forget('stocks.index');
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return $this->success([
+            'video_url' => $company->video_url,
+            'video_title' => $company->video_title,
+        ], 'Ticker video updated successfully');
+    }
+
+    /**
+     * Delete a Ticker's attached video (admin only).
+     */
+    public function deleteTickerVideo($symbol)
+    {
+        $company = Company::where('symbol', strtoupper($symbol))->firstOrFail();
+
+        if ($company->video_url && preg_match('#/api/v1/stocks/media/([A-Za-z0-9._-]+)$#', $company->video_url, $m)) {
+            Storage::disk('s3')->delete('ticker-videos/'.$m[1]);
+        }
+
+        $company->update([
+            'video_url' => null,
+            'video_title' => null,
+        ]);
+
+        try {
+            if (Cache::supportsTags()) {
+                Cache::tags(['stocks'])->flush();
+            } else {
+                Cache::forget("stocks.show.full.{$company->symbol}");
+                Cache::forget('stocks.index');
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return $this->success(null, 'Ticker video removed successfully');
+    }
+
+    /**
+     * Serve uploaded ticker video via temporary R2 presigned URL.
+     */
+    public function tickerMedia(string $filename)
+    {
+        if (! preg_match('/^[A-Za-z0-9._-]+$/', $filename)) {
+            abort(404);
+        }
+
+        $key = 'ticker-videos/'.$filename;
+        if (! Storage::disk('s3')->exists($key)) {
+            abort(404);
+        }
+
+        $signedUrl = Storage::disk('s3')->temporaryUrl($key, now()->addHours(6));
+
+        return redirect()->away($signedUrl, 302);
     }
 
     /**

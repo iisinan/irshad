@@ -11,7 +11,8 @@ import {
   Trash2, Sliders, Brain, Sparkles, Send, Plus, Star,
   BrainCircuit, BarChart2, Newspaper, Clock, RefreshCw,
   ChevronDown, ChevronUp, MessageSquare, DollarSign, Percent,
-  Info, TrendingDown, Award, BookOpen, Zap, Bell, Search, User
+  Info, TrendingDown, Award, BookOpen, Zap, Bell, Search, User,
+  Video, Lock
 } from 'lucide-react';
 import api, { fetchAaoifiScreening, fetchStockDetails, updateAaoifiData, chatAboutStock, fetchNgxStocks, fetchPortfolio, addToWatchlist, fetchWatchlist, removeFromWatchlist } from '../services/api';
 import { getLivePollingInterval } from '../utils/marketHours';
@@ -1136,6 +1137,56 @@ const AaoifiScreening = () => {
       {/* ═══════════ RIGHT: METRICS & AI COPILOT ═══════════ */}
       <div className="w-full-mobile aaoifi-right" style={{ width:308,flexShrink:0,position:'sticky',top:20,marginTop:52,maxHeight:'calc(100vh - 40px)',display:'flex',flexDirection:'column',gap:16 }}>
         
+        {/* TICKER VIDEO WIDGET */}
+        {stock?.has_video && (
+          <div style={{ borderRadius:24,border:'1px solid rgba(69, 165, 138,0.12)',background:'var(--bg)',padding:'24px 26px',boxShadow:'0 12px 40px rgba(69, 165, 138,0.05)' }}>
+            <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,marginBottom:16 }}>
+              <div style={{ display:'flex',alignItems:'center',gap:10 }}>
+                <div style={{ width:'38px', height:'38px', borderRadius:'12px', background:'var(--primary-50)', display:'flex', alignItems:'center', justifyContent:'center', color:'var(--primary)' }}>
+                  <Video size={18} strokeWidth={2.5} />
+                </div>
+                <div style={{ fontSize:'0.85rem',fontWeight:900,letterSpacing:'0.8px',color:'var(--text-dark)' }}>
+                  {stock?.video_title || 'VIDEO ANALYSIS'}
+                </div>
+              </div>
+              <span style={{ fontSize:'0.65rem',fontWeight:800,padding:'3px 8px',borderRadius:'100px',background:'rgba(217,119,6,0.12)',color:'#D97706',whiteSpace:'nowrap' }}>
+                RAWDA & NOOR
+              </span>
+            </div>
+
+            {stock?.video_locked ? (
+              <div style={{ padding:'20px 16px',borderRadius:16,background:'var(--bg-section)',border:'1px dashed var(--border)',textAlign:'center',display:'flex',flexDirection:'column',alignItems:'center',gap:10 }}>
+                <div style={{ width:42,height:42,borderRadius:'50%',background:'rgba(217,119,6,0.1)',color:'#D97706',display:'flex',alignItems:'center',justifyContent:'center' }}>
+                  <Lock size={20} />
+                </div>
+                <div style={{ fontSize:'0.86rem',fontWeight:800,color:'var(--text-dark)' }}>
+                  Locked on Miftah Plan
+                </div>
+                <div style={{ fontSize:'0.76rem',color:'var(--text-muted)',lineHeight:1.45 }}>
+                  Upgrade to <strong>Rawda</strong> or <strong>Noor</strong> to watch this ticker&apos;s video breakdown.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUpgradeModal(true)}
+                  style={{ marginTop:4,padding:'9px 18px',borderRadius:100,border:'none',background:'var(--primary)',color:'#fff',fontWeight:700,fontSize:'0.78rem',cursor:'pointer',display:'inline-flex',alignItems:'center',gap:6 }}
+                >
+                  <Crown size={14} /> Upgrade to Unlock
+                </button>
+              </div>
+            ) : (
+              <div style={{ borderRadius:14,overflow:'hidden',background:'#000',border:'1px solid var(--border)' }}>
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  src={stock.video_url}
+                  style={{ width:'100%',maxHeight:200,display:'block' }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         {/* PRICE DATA WIDGET */}
         {(() => {
           const priceDataItems = [

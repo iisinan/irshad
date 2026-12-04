@@ -469,6 +469,18 @@ export const deleteTickerNews = async (symbol, newsId) => {
   return response.data;
 };
 
+export const uploadTickerVideo = async (symbol, formData) => {
+  const response = await api.post(`/admin/stocks/${symbol}/video`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+export const deleteTickerVideo = async (symbol) => {
+  const response = await api.delete(`/admin/stocks/${symbol}/video`);
+  return response.data;
+};
+
 export const overrideStockStatus = async (symbol, data) => {
   const response = await api.put(`/stocks/${symbol}/status`, data);
   return response.data;

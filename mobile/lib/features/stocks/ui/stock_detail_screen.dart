@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
+import 'package:video_player/video_player.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../data/stock_repository.dart';
 import '../../profile/data/user_activity_repository.dart';
@@ -2629,11 +2630,188 @@ class _StockDetailScreenState extends State<StockDetailScreen> with TickerProvid
 
     return Column(
       children: [
+        if (_currentStock['has_video'] == true)
+          _buildTickerVideoCard(),
         if (priceItems.isNotEmpty)
           _buildDataCard('PRICE DATA', Icons.bar_chart_rounded, context.primary.withOpacity(0.1), context.primary, priceItems),
         if (marketItems.isNotEmpty)
           _buildDataCard('MARKET DATA', Icons.trending_up_rounded, context.primary.withOpacity(0.1), context.primary, marketItems),
       ],
+    );
+  }
+
+  Widget _buildTickerVideoCard() {
+    final bool isLocked = _currentStock['video_locked'] == true;
+    final String title = (_currentStock['video_title'] ?? '${_currentStock['symbol'] ?? 'Ticker'} Video Analysis').toString();
+    final String? videoUrl = _currentStock['video_url']?.toString();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: context.bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: context.primary.withOpacity(0.12)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: context.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.play_circle_outline_rounded, color: context.primary, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: context.textDark,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD97706).withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  'RAWDA & NOOR',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFFD97706),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (isLocked)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: context.bgSection,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: context.divider),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD97706).withOpacity(0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.lock_rounded, color: Color(0xFFD97706), size: 20),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Locked on Miftah Plan',
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: context.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Upgrade to Rawda or Noor to watch this ticker\'s video breakdown.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: context.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => const UpgradePaywallBottomSheet(
+                          requiredTier: 'pro',
+                          featureKey: 'ticker_video',
+                          message: 'Ticker video breakdowns are exclusive to Rawda and Noor plans.',
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.workspace_premium_rounded, size: 16),
+                    label: const Text('Upgrade to Unlock'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.primary,
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                      textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (videoUrl != null && videoUrl.isNotEmpty)
+            InkWell(
+              onTap: () => _openTickerVideoPlayer(title, videoUrl),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: context.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tap to Watch Video Analysis',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openTickerVideoPlayer(String title, String url) {
+    showDialog(
+      context: context,
+      builder: (_) => _TickerVideoPlayerDialog(title: title, url: url),
     );
   }
 
@@ -4016,5 +4194,127 @@ class _LoadingStep {
   final IconData icon;
   final String label;
   const _LoadingStep({required this.icon, required this.label});
+}
+
+class _TickerVideoPlayerDialog extends StatefulWidget {
+  final String title;
+  final String url;
+
+  const _TickerVideoPlayerDialog({required this.title, required this.url});
+
+  @override
+  State<_TickerVideoPlayerDialog> createState() => _TickerVideoPlayerDialogState();
+}
+
+class _TickerVideoPlayerDialogState extends State<_TickerVideoPlayerDialog> {
+  late VideoPlayerController _controller;
+  bool _initialized = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) {
+        if (!mounted) return;
+        setState(() {
+          _initialized = true;
+        });
+        _controller.play();
+      }).catchError((e) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'Unable to load video';
+        });
+      });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: const Color(0xFF0F172A),
+      insetPadding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(_error!, style: const TextStyle(color: Colors.white70)),
+            )
+          else if (!_initialized)
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: CircularProgressIndicator(color: Colors.white),
+            )
+          else
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  aspectRatio: _controller.value.aspectRatio > 0 ? _controller.value.aspectRatio : 16 / 9,
+                  child: VideoPlayer(_controller),
+                ),
+                VideoProgressIndicator(
+                  _controller,
+                  allowScrubbing: true,
+                  colors: VideoProgressColors(
+                    playedColor: Theme.of(context).primaryColor,
+                    bufferedColor: Colors.white24,
+                    backgroundColor: Colors.white10,
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        _controller.value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                        color: Colors.white,
+                        size: 36,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _controller.value.isPlaying ? _controller.pause() : _controller.play();
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
