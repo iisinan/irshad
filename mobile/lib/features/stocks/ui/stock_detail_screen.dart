@@ -2572,6 +2572,7 @@ class _StockDetailScreenState extends State<StockDetailScreen> with TickerProvid
     }
 
     List<Map<String, dynamic>> priceItems = [
+      {'label': 'Current Price', 'value': formatRaw(_currentStock['latest_price'] ?? _currentStock['current_price'])},
       {'label': 'Open', 'value': formatRaw(_currentStock['open_price'])},
       {'label': 'Previous Close', 'value': formatRaw(_currentStock['previous_close'])},
       {'label': 'Day High', 'value': formatRaw(_currentStock['day_high'])},

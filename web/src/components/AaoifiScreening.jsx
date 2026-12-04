@@ -1139,6 +1139,7 @@ const AaoifiScreening = () => {
         {/* PRICE DATA WIDGET */}
         {(() => {
           const priceDataItems = [
+            { label: 'Current Price', value: stock?.latest_price ?? stock?.current_price, fmt: fmtRaw },
             { label: 'Open', value: stock?.open_price, fmt: fmtRaw },
             { label: 'Previous Close', value: stock?.previous_close, fmt: fmtRaw },
             { label: 'Day High', value: stock?.day_high, fmt: fmtRaw },
