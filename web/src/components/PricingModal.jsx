@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Pricing from './Pricing';
 
@@ -11,7 +12,7 @@ const PricingModal = ({ onClose }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       className="pricing-modal-backdrop"
       role="dialog"
@@ -35,7 +36,8 @@ const PricingModal = ({ onClose }) => {
           <Pricing isModal={true} onClose={onClose} />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
