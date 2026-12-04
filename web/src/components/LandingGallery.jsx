@@ -11,8 +11,21 @@ export default function LandingGallery() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [slideFormats, setSlideFormats] = useState({});
   const dragStartX = useRef(null);
   const didSwipe = useRef(false);
+
+  const handleImageLoad = useCallback((id, img) => {
+    const w = img?.naturalWidth || 0;
+    const h = img?.naturalHeight || 0;
+    if (!w || !h) return;
+    const ratio = w / h;
+    let kind = 'landscape';
+    if (ratio < 0.72) kind = 'story';
+    else if (ratio <= 0.92) kind = 'instagram';
+    else if (ratio <= 1.15) kind = 'square';
+    setSlideFormats((prev) => (prev[id]?.kind === kind ? prev : { ...prev, [id]: { ratio, kind } }));
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -82,6 +95,8 @@ export default function LandingGallery() {
   if (count === 0) return null;
 
   const current = slides[activeIndex] || slides[0];
+  const currentFormat = slideFormats[current?.id] || { kind: 'landscape', ratio: 16 / 9 };
+  const hasText = Boolean(current.title || current.caption);
 
   return (
     <div className="lp-gallery-shell">
@@ -137,7 +152,7 @@ export default function LandingGallery() {
 
         {/* Main Slideshow Viewport */}
         <div
-          className="lp-gallery-stage"
+          className={`lp-gallery-stage is-${currentFormat.kind}`}
           onTouchStart={(e) => handlePointerStart(e.touches[0].clientX)}
           onTouchEnd={(e) => handlePointerEnd(e.changedTouches[0].clientX)}
           onPointerDown={(e) => {
@@ -169,12 +184,19 @@ export default function LandingGallery() {
           }}
           aria-label={`View ${current.title || 'gallery image'} in fullscreen`}
         >
+          <div
+            className="lp-gallery-stage-backdrop"
+            style={{ backgroundImage: `url(${current.image_url})` }}
+            aria-hidden="true"
+          />
+
           {slides.map((slide, idx) => {
             const isActive = idx === activeIndex;
+            const fmt = slideFormats[slide.id] || { kind: 'landscape' };
             return (
               <div
                 key={slide.id}
-                className={`lp-gallery-slide ${isActive ? 'is-active' : ''}`}
+                className={`lp-gallery-slide is-${fmt.kind} ${isActive ? 'is-active' : ''}`}
                 aria-hidden={!isActive}
               >
                 <img
@@ -182,6 +204,7 @@ export default function LandingGallery() {
                   alt={slide.title || `Irshad gallery image ${idx + 1}`}
                   className="lp-gallery-img"
                   loading="eager"
+                  onLoad={(e) => handleImageLoad(slide.id, e.currentTarget)}
                 />
               </div>
             );
@@ -232,8 +255,8 @@ export default function LandingGallery() {
 
           {/* Floating Frosted Caption Card */}
           {(current.title || current.caption || current.badge) && (
-            <div key={current.id} className="lp-gallery-caption">
-              {current.badge && <span className="lp-gallery-badge">{current.badge}</span>}
+            <div key={current.id} className={`lp-gallery-caption ${!hasText ? 'is-badge-only' : ''}`}>
+              {current.badge && <span className="lp-gallery-badge" style={{ marginBottom: hasText ? 6 : 0 }}>{current.badge}</span>}
               {current.title && <h3 className="lp-gallery-caption-title">{current.title}</h3>}
               {current.caption && <p className="lp-gallery-caption-text">{current.caption}</p>}
             </div>
