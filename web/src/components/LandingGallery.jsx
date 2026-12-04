@@ -181,7 +181,7 @@ export default function LandingGallery() {
                   src={slide.image_url}
                   alt={slide.title || `Irshad gallery image ${idx + 1}`}
                   className="lp-gallery-img"
-                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  loading="eager"
                 />
               </div>
             );
@@ -268,7 +268,7 @@ export default function LandingGallery() {
                   <img
                     src={slide.image_url}
                     alt={slide.title || `Slide ${idx + 1}`}
-                    loading="lazy"
+                    loading="eager"
                   />
                   {slide.title && <span className="lp-gallery-thumb-label">{slide.title}</span>}
                 </button>

@@ -69,7 +69,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * Redirect requests for uploaded gallery images to a fresh presigned R2 URL.
+     * Serve uploaded gallery images directly with long-lived browser caching.
      */
     public function media(string $filename)
     {
@@ -82,9 +82,13 @@ class GalleryController extends Controller
             abort(404);
         }
 
-        $signedUrl = Storage::disk('s3')->temporaryUrl($key, now()->addHours(6));
+        $mime = Storage::disk('s3')->mimeType($key) ?: 'image/jpeg';
+        $contents = Storage::disk('s3')->get($key);
 
-        return redirect()->away($signedUrl, 302);
+        return response($contents, 200, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
     }
 
     public function store(Request $request)
