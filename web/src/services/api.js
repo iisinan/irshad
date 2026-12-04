@@ -758,5 +758,47 @@ export const sendAdminBasketEmail = async (basketId, payload) => {
   return response.data;
 };
 
+// ==========================================
+// LANDING PAGE GALLERY
+// ==========================================
+
+export const fetchGalleryImages = async () => {
+  const response = await api.get('/gallery');
+  return response.data;
+};
+
+export const fetchAdminGalleryImages = async () => {
+  const response = await api.get('/admin/gallery');
+  return response.data;
+};
+
+export const uploadAdminGalleryImage = async (formData) => {
+  const response = await api.post('/admin/gallery', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+  });
+  return response.data;
+};
+
+export const updateAdminGalleryImage = async (id, formDataOrPayload) => {
+  if (formDataOrPayload instanceof FormData) {
+    if (!formDataOrPayload.has('_method')) {
+      formDataOrPayload.append('_method', 'PUT');
+    }
+    const response = await api.post(`/admin/gallery/${id}`, formDataOrPayload, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return response.data;
+  }
+  const response = await api.put(`/admin/gallery/${id}`, formDataOrPayload);
+  return response.data;
+};
+
+export const deleteAdminGalleryImage = async (id) => {
+  const response = await api.delete(`/admin/gallery/${id}`);
+  return response.data;
+};
+
 
 

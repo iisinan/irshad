@@ -69,6 +69,7 @@ const AdminOverview = lazyWithRetry(() => import('./components/AdminOverview'));
 const AdminInbox = lazyWithRetry(() => import('./components/AdminInbox'));
 const AdminMessaging = lazyWithRetry(() => import('./components/AdminMessaging'));
 const AdminThematicBaskets = lazyWithRetry(() => import('./components/AdminThematicBaskets'));
+const AdminGallery = lazyWithRetry(() => import('./components/AdminGallery'));
 
 const AdminComplianceReviews = lazyWithRetry(() => import('./components/AdminComplianceReviews'));
 const AdminUsers = lazyWithRetry(() => import('./components/AdminUsers'));
@@ -419,6 +420,7 @@ function App() {
                     <Route path="/admin/users" element={<AdminUsers />} />
                     <Route path="/admin/finances" element={<AdminFinances />} />
                     <Route path="/admin/resources" element={<ResourcesPage />} />
+                    <Route path="/admin/gallery" element={<AdminGallery />} />
                     <Route path="/admin/zakat-settings" element={<ZakatSettingsAdmin />} />
                     <Route path="/admin/financial-queue" element={<AdminFinancialReviewQueue />} />
                     <Route path="/admin/tickers/:symbol" element={<AdminTickerEditor />} />

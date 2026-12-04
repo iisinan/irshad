@@ -23,6 +23,7 @@ import {
 } from '../services/api';
 import Footer from './Footer';
 import LaunchCountdown from './LaunchCountdown';
+import LandingGallery from './LandingGallery';
 import './LandingPage.css';
 
 // ─── Helpers ──────────────────────────────────────────────────
@@ -880,6 +881,15 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── LANDING GALLERY SLIDESHOW ───────────────────────── */}
+      <section className="lp-band" style={{ paddingBlockStart: 0 }}>
+        <div className="lp-container">
+          <Reveal>
+            <LandingGallery />
           </Reveal>
         </div>
       </section>

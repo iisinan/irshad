@@ -5,7 +5,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
-  Activity, HeartHandshake, BookOpen,
+  Activity, HeartHandshake, BookOpen, Image as ImageIcon,
   LogOut, ChevronLeft, X, Moon, Sun,
   LayoutDashboard, Shield, Users, ArrowLeft, Inbox, Mail, Wallet, Building2, Send, Layers
 } from 'lucide-react';
@@ -41,6 +41,7 @@ export default function AdminSidebar({ collapsed, setCollapsed, mobileOpen, setM
     { label: 'Registered Users',    icon: Users,           to: '/admin/users' },
     { label: 'Finances',            icon: Wallet,          to: '/admin/finances' },
     { label: 'Resources',           icon: BookOpen,        to: '/admin/resources' },
+    { label: 'Landing Gallery',     icon: ImageIcon,       to: '/admin/gallery' },
     { label: 'Financial Data Queue',icon: Inbox,           to: '/admin/financial-queue' },
     { label: 'Zakat Settings',      icon: HeartHandshake,  to: '/admin/zakat-settings' },
     { section: 'Exit' },

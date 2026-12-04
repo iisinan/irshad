@@ -1,0 +1,273 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, Sparkles, X } from 'lucide-react';
+import { fetchGalleryImages } from '../services/api';
+
+const SLIDE_DURATION_MS = 5500;
+
+export default function LandingGallery() {
+  const [slides, setSlides] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchGalleryImages()
+      .then((res) => {
+        if (!mounted) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setSlides(list);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const count = slides.length;
+
+  const goTo = useCallback(
+    (index) => {
+      if (count <= 0) return;
+      setActiveIndex(((index % count) + count) % count);
+    },
+    [count]
+  );
+
+  const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
+  const goPrev = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+
+  useEffect(() => {
+    if (count <= 1 || isPaused || lightboxOpen) return undefined;
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % count);
+    }, SLIDE_DURATION_MS);
+    return () => clearInterval(timer);
+  }, [count, isPaused, lightboxOpen]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') goPrev();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen, goNext, goPrev]);
+
+  if (count === 0) return null;
+
+  const current = slides[activeIndex] || slides[0];
+
+  return (
+    <div className="lp-gallery-shell">
+      <div className="lp-section-head">
+        <div>
+          <div className="lp-section-kicker">
+            <Sparkles size={13} aria-hidden="true" /> Inside Irshad
+          </div>
+          <h2 className="lp-section-title">Moments, milestones &amp; community</h2>
+        </div>
+
+        {count > 1 && (
+          <div className="lp-gallery-controls">
+            <button
+              type="button"
+              className="lp-gallery-icon-btn"
+              onClick={() => setIsPaused((p) => !p)}
+              aria-label={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
+              title={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
+            >
+              {isPaused ? <Play size={15} /> : <Pause size={15} />}
+            </button>
+            <button
+              type="button"
+              className="lp-gallery-icon-btn"
+              onClick={goPrev}
+              aria-label="Previous slide"
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <span className="lp-gallery-counter">
+              {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            </span>
+            <button
+              type="button"
+              className="lp-gallery-icon-btn"
+              onClick={goNext}
+              aria-label="Next slide"
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div
+        className="lp-gallery-frame"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+      >
+        {/* Ambient blurred glow behind stage */}
+        <div
+          className="lp-gallery-ambient"
+          style={{ backgroundImage: `url(${current.image_url})` }}
+          aria-hidden="true"
+        />
+
+        {/* Main Slideshow Viewport */}
+        <div
+          className="lp-gallery-stage"
+          onClick={() => setLightboxOpen(true)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setLightboxOpen(true);
+            }
+          }}
+          aria-label={`View ${current.title || 'gallery image'} in fullscreen`}
+        >
+          {slides.map((slide, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <div
+                key={slide.id}
+                className={`lp-gallery-slide ${isActive ? 'is-active' : ''}`}
+                aria-hidden={!isActive}
+              >
+                <img
+                  src={slide.image_url}
+                  alt={slide.title || `Irshad gallery image ${idx + 1}`}
+                  className="lp-gallery-img"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                />
+              </div>
+            );
+          })}
+
+          <div className="lp-gallery-scrim" aria-hidden="true" />
+
+          {/* Expand button */}
+          <button
+            type="button"
+            className="lp-gallery-expand"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxOpen(true);
+            }}
+            aria-label="Open fullscreen view"
+          >
+            <Maximize2 size={15} />
+          </button>
+
+          {/* Floating Frosted Caption Card */}
+          {(current.title || current.caption || current.badge) && (
+            <div key={current.id} className="lp-gallery-caption">
+              {current.badge && <span className="lp-gallery-badge">{current.badge}</span>}
+              {current.title && <h3 className="lp-gallery-caption-title">{current.title}</h3>}
+              {current.caption && <p className="lp-gallery-caption-text">{current.caption}</p>}
+            </div>
+          )}
+
+          {/* Animated Slide Progress Bar */}
+          {count > 1 && (
+            <div className="lp-gallery-progress-track" aria-hidden="true">
+              <div
+                key={`${activeIndex}-${isPaused ? 'paused' : 'play'}`}
+                className={`lp-gallery-progress-fill ${isPaused ? 'is-paused' : ''}`}
+                style={{ animationDuration: `${SLIDE_DURATION_MS}ms` }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Thumbnail Filmstrip */}
+        {count > 1 && (
+          <div className="lp-gallery-thumbs" role="tablist" aria-label="Gallery slides">
+            {slides.map((slide, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => goTo(idx)}
+                  className={`lp-gallery-thumb ${isActive ? 'is-active' : ''}`}
+                >
+                  <img
+                    src={slide.image_url}
+                    alt={slide.title || `Slide ${idx + 1}`}
+                    loading="lazy"
+                  />
+                  {slide.title && <span className="lp-gallery-thumb-label">{slide.title}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Fullscreen Lightbox */}
+      {lightboxOpen &&
+        createPortal(
+          <div
+            className="lp-gallery-lightbox"
+            onClick={() => setLightboxOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={current.title || 'Gallery viewer'}
+          >
+            <button
+              type="button"
+              className="lp-gallery-lb-close"
+              onClick={() => setLightboxOpen(false)}
+              aria-label="Close fullscreen gallery"
+            >
+              <X size={20} />
+            </button>
+            {count > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="lp-gallery-lb-nav is-prev"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goPrev();
+                  }}
+                  aria-label="Previous image"
+                >
+                  <ChevronLeft size={24} />
+                </button>
+                <button
+                  type="button"
+                  className="lp-gallery-lb-nav is-next"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goNext();
+                  }}
+                  aria-label="Next image"
+                >
+                  <ChevronRight size={24} />
+                </button>
+              </>
+            )}
+            <div className="lp-gallery-lb-body" onClick={(e) => e.stopPropagation()}>
+              <img src={current.image_url} alt={current.title || 'Gallery image'} />
+              {(current.title || current.caption) && (
+                <div className="lp-gallery-lb-caption">
+                  {current.title && <strong>{current.title}</strong>}
+                  {current.caption && <span>{current.caption}</span>}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}

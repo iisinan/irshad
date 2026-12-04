@@ -12,6 +12,7 @@ use App\Http\Controllers\BrokerageController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\FavoriteController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\InstitutionApiController;
 use App\Http\Controllers\InstitutionController;
@@ -134,6 +135,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:60,1')->group(function () {
         Route::get('/resources', [ResourceController::class, 'index']);
         Route::get('/resources/media/{filename}', [ResourceController::class, 'media'])->where('filename', '[A-Za-z0-9._-]+');
+        Route::get('/stocks/media/{filename}', [AdminController::class, 'tickerMedia'])->where('filename', '[A-Za-z0-9._-]+');
+        Route::get('/gallery', [GalleryController::class, 'index']);
+        Route::get('/gallery/media/{filename}', [GalleryController::class, 'media'])->where('filename', '[A-Za-z0-9._-]+');
         Route::get('/settings', [SettingsController::class, 'index']);
         Route::get('/sectors', [SectorController::class, 'index']);
         Route::get('/disclosures', [CorporateDisclosureController::class, 'index']);
@@ -414,6 +418,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::put('/admin/stocks/{symbol}', [AdminController::class, 'updateTickerAbout']);
             Route::post('/admin/stocks/{symbol}/news', [AdminController::class, 'addTickerNews']);
             Route::delete('/admin/stocks/{symbol}/news/{newsId}', [AdminController::class, 'deleteTickerNews']);
+            Route::post('/admin/stocks/{symbol}/video', [AdminController::class, 'uploadTickerVideo']);
+            Route::delete('/admin/stocks/{symbol}/video', [AdminController::class, 'deleteTickerVideo']);
 
             // AAOIFI Override
             Route::put('/stocks/{symbol}/aaoifi', [StockController::class, 'updateAaoifi']);
@@ -427,6 +433,12 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/resources', [ResourceController::class, 'store']);
             Route::put('/resources/{id}', [ResourceController::class, 'update']);
             Route::delete('/resources/{id}', [ResourceController::class, 'destroy']);
+
+            // Landing Page Gallery Management
+            Route::get('/admin/gallery', [GalleryController::class, 'adminIndex']);
+            Route::post('/admin/gallery', [GalleryController::class, 'store']);
+            Route::put('/admin/gallery/{id}', [GalleryController::class, 'update']);
+            Route::delete('/admin/gallery/{id}', [GalleryController::class, 'destroy']);
 
             // Zakat Settings Management
             Route::put('/admin/settings', [SettingsController::class, 'update']);
