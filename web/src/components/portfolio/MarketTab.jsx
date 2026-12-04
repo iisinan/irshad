@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, TrendingUp, TrendingDown, Star, BarChart2, X, CheckCircle, AlertCircle, HelpCircle, ShieldCheck } from 'lucide-react';
 import { fetchNgxStocks, fetchWatchlist, addToWatchlist, removeFromWatchlist, fetchSectors } from '../../services/api';
+import { getLivePollingInterval } from '../../utils/marketHours';
 import CompanyLogo from '../CompanyLogo';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -188,9 +189,11 @@ export default function MarketTab() {
       } catch {}
       return undefined;
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
     gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: true,
+    refetchInterval: () => getLivePollingInterval(),
+    refetchIntervalInBackground: false,
     retry: 2,
     retryDelay: 2000,
   });

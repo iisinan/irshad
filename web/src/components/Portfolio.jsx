@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchPortfolio, removeHolding } from '../services/api';
+import { isNgxMarketOpen } from '../utils/marketHours';
 import { toastError, toastSuccess } from '../utils/toast';
 import { customConfirm } from '../utils/confirm';
 import PricingModal from './PricingModal';
@@ -170,11 +171,22 @@ export default function Portfolio() {
     setData(null);
     setLoading(true);
     loadData(); 
-    // Poll for real-time updates every 30 seconds
+    // Poll for live price updates every 60s during NGX market hours when tab is visible
     const interval = setInterval(() => {
-      loadData(true);
-    }, 30000);
-    return () => clearInterval(interval);
+      if (document.visibilityState === 'visible' && isNgxMarketOpen()) {
+        loadData(true);
+      }
+    }, 60000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && isNgxMarketOpen()) {
+        loadData(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 

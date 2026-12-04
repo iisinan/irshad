@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'dart:async';
 import 'dart:convert';
+import '../../../../core/utils/market_hours.dart';
 import '../data/stock_repository.dart';
 
-class StockProvider extends ChangeNotifier {
+class StockProvider extends ChangeNotifier with WidgetsBindingObserver {
   final StockRepository _repository = StockRepository();
   final String _boxName = 'stocksBox';
   static const String _cacheKey = 'ngx_stocks_v10';
+  Timer? _pollingTimer;
+  bool _isAppActive = true;
 
   List<Map<String, dynamic>> _ngxStocks = [];
   /// True only when verdicts have been confirmed by a live server response.
@@ -23,7 +27,33 @@ class StockProvider extends ChangeNotifier {
   String? get error => _error;
 
   StockProvider() {
+    WidgetsBinding.instance.addObserver(this);
     _init();
+    _startLivePolling();
+  }
+
+  void _startLivePolling() {
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (_isAppActive && MarketHours.isNgxOpen()) {
+        fetchNgxStocks(silent: true);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppActive = state == AppLifecycleState.resumed;
+    if (_isAppActive && MarketHours.isNgxOpen()) {
+      fetchNgxStocks(silent: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollingTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _init() async {
@@ -62,7 +92,7 @@ class StockProvider extends ChangeNotifier {
     return next3AM.millisecondsSinceEpoch;
   }
 
-  Future<void> fetchNgxStocks({bool loadMore = false}) async {
+  Future<void> fetchNgxStocks({bool loadMore = false, bool silent = false}) async {
     if (_isLoading) return;
 
     if (loadMore) {
@@ -72,9 +102,11 @@ class StockProvider extends ChangeNotifier {
       // Don't clear — keep the cached skeleton visible while fetching
     }
 
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    if (!silent) {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+    }
 
     try {
       final response = await _repository.getNgxStocksPaginated(_currentPage);

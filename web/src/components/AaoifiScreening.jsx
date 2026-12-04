@@ -14,6 +14,7 @@ import {
   Info, TrendingDown, Award, BookOpen, Zap, Bell, Search, User
 } from 'lucide-react';
 import api, { fetchAaoifiScreening, fetchStockDetails, updateAaoifiData, chatAboutStock, fetchNgxStocks, fetchPortfolio, addToWatchlist, fetchWatchlist, removeFromWatchlist } from '../services/api';
+import { getLivePollingInterval } from '../utils/marketHours';
 import { useAuth } from '../context/AuthContext';
 import { formatAppJustification } from '../utils/screeningFormatter';
 import { toastSuccess, toastError } from '../utils/toast';
@@ -243,6 +244,8 @@ const AaoifiScreening = () => {
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
+    refetchInterval: () => getLivePollingInterval(),
+    refetchIntervalInBackground: false,
     retry: (failureCount, err) => err?.response?.status !== 403 && err?.response?.status !== 404 && failureCount < 2,
     refetchInterval:(q)=>q.state.data?.status==='processing'?10000:false,
   });
@@ -252,6 +255,8 @@ const AaoifiScreening = () => {
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
+    refetchInterval: () => getLivePollingInterval(),
+    refetchIntervalInBackground: false,
     retry: (failureCount, err) => err?.response?.status !== 403 && err?.response?.status !== 404 && failureCount < 2,
     enabled: !!symbol,
   });

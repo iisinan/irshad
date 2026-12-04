@@ -4,6 +4,7 @@ import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle, XCircle, AlertCircle, HelpCircle, BarChart2, TrendingUp, TrendingDown, Building2, Brain, Globe, Newspaper, Bell, X, ShieldCheck, Activity, ChevronDown, ChevronUp, Briefcase, Scale, Landmark, Droplets } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import api, { fetchStockDetails, fetchAiAnalysis, setPriceAlert, fetchWatchlist, addToWatchlist, removeFromWatchlist } from '../services/api';
+import { getLivePollingInterval } from '../utils/marketHours';
 import { useQuery } from '@tanstack/react-query';
 import CompanyLogo from './CompanyLogo';
 import ReactMarkdown from 'react-markdown';
@@ -46,6 +47,8 @@ const StockDetails = ({ symbol: propSymbol }) => {
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
+    refetchInterval: () => getLivePollingInterval(),
+    refetchIntervalInBackground: false,
     retry: (failureCount, err) => err?.response?.status !== 403 && err?.response?.status !== 404 && failureCount < 2,
     retryDelay: 1500,
   });

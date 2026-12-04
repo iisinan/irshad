@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive/hive.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../../../../core/api/api_service.dart';
+import '../../../../core/utils/market_hours.dart';
 
-class PortfolioProvider extends ChangeNotifier {
+class PortfolioProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _isLoading = false;
+  Timer? _pollingTimer;
+  bool _isAppActive = true;
   String? _error;
   bool _isGuest = false;
   bool _lastErrorUpgradeRequired = false;
@@ -52,10 +56,36 @@ class PortfolioProvider extends ChangeNotifier {
   }
 
   PortfolioProvider() {
+    WidgetsBinding.instance.addObserver(this);
     fetchPortfolio();
+    _startLivePolling();
   }
 
-  Future<void> fetchPortfolio() async {
+  void _startLivePolling() {
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (_isAppActive && !_isGuest && MarketHours.isNgxOpen()) {
+        fetchPortfolio(silent: true);
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppActive = state == AppLifecycleState.resumed;
+    if (_isAppActive && !_isGuest && MarketHours.isNgxOpen()) {
+      fetchPortfolio(silent: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollingTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> fetchPortfolio({bool silent = false}) async {
     const storage = FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
       iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
@@ -69,29 +99,33 @@ class PortfolioProvider extends ChangeNotifier {
       return;
     }
 
-    _isLoading = true;
-    _error = null;
+    if (!silent) {
+      _isLoading = true;
+      _error = null;
+    }
     _isGuest = false;
     
     // 1. Load instantly from cache
-    try {
-      final box = await Hive.openBox('portfolioBox');
-      final cachedStr = box.get('portfolio_data');
-      if (cachedStr != null) {
-        final Map<String, dynamic> cached = jsonDecode(cachedStr);
-        final int expiry = cached['expiry'] ?? 0;
-        if (DateTime.now().millisecondsSinceEpoch < expiry) {
-          final data = cached['data'];
-          _summary = Map<String, dynamic>.from(data['summary'] ?? {});
-          _holdings = List<dynamic>.from(data['holdings'] ?? []);
-          _purifications = List<dynamic>.from(data['purifications'] ?? []);
-          _isLoading = false;
-          notifyListeners();
+    if (!silent) {
+      try {
+        final box = await Hive.openBox('portfolioBox');
+        final cachedStr = box.get('portfolio_data');
+        if (cachedStr != null) {
+          final Map<String, dynamic> cached = jsonDecode(cachedStr);
+          final int expiry = cached['expiry'] ?? 0;
+          if (DateTime.now().millisecondsSinceEpoch < expiry) {
+            final data = cached['data'];
+            _summary = Map<String, dynamic>.from(data['summary'] ?? {});
+            _holdings = List<dynamic>.from(data['holdings'] ?? []);
+            _purifications = List<dynamic>.from(data['purifications'] ?? []);
+            _isLoading = false;
+            notifyListeners();
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
 
-    if (_isLoading) notifyListeners(); // only notify if we didn't just notify from cache
+      if (_isLoading) notifyListeners(); // only notify if we didn't just notify from cache
+    }
 
     // 2. Fetch live data silently
     try {
