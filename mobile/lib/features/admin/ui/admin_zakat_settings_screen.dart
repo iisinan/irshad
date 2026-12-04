@@ -11,15 +11,27 @@ class AdminZakatSettingsScreen extends StatefulWidget {
 }
 
 class _AdminZakatSettingsScreenState extends State<AdminZakatSettingsScreen> {
-  late final TextEditingController _goldPriceController;
-  late final TextEditingController _silverPriceController;
+  final TextEditingController _exchangeRateController = TextEditingController();
+  final TextEditingController _goldOverrideController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    final zakatSettings = context.read<AdminProvider>().zakatSettings;
-    _goldPriceController = TextEditingController(text: zakatSettings['goldPrice'].toString());
-    _silverPriceController = TextEditingController(text: zakatSettings['silverPrice'].toString());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final provider = context.read<AdminProvider>();
+      await provider.fetchZakatSettings();
+      if (mounted) {
+        _exchangeRateController.text = (provider.zakatSettings['zakat_exchange_rate'] ?? '1600').toString();
+        _goldOverrideController.text = (provider.zakatSettings['zakat_gold_price_override'] ?? '').toString();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _exchangeRateController.dispose();
+    _goldOverrideController.dispose();
+    super.dispose();
   }
 
   @override
@@ -41,27 +53,28 @@ class _AdminZakatSettingsScreenState extends State<AdminZakatSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('GLOBAL VARIABLES', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.textMuted)),
+            Text('GLOBAL ZAKAT PARAMETERS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.textMuted)),
             const SizedBox(height: 16),
             TextField(
-              controller: _goldPriceController,
+              controller: _exchangeRateController,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                labelText: 'Gold Price per Gram (₦)',
+                labelText: 'USD → NGN Exchange Rate (₦)',
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: context.bgAlt,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: context.divider)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: context.divider)),
               ),
             ),
             const SizedBox(height: 16),
             TextField(
-              controller: _silverPriceController,
+              controller: _goldOverrideController,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                labelText: 'Silver Price per Gram (₦)',
+                labelText: 'Gold Price per Gram Override (₦, optional)',
+                hintText: 'Leave empty for live market price',
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: context.bgAlt,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: context.divider)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: context.divider)),
               ),
@@ -69,26 +82,37 @@ class _AdminZakatSettingsScreenState extends State<AdminZakatSettingsScreen> {
             const SizedBox(height: 32),
             SizedBox(
               width: double.infinity,
-              height: 56,
+              height: 54,
               child: ElevatedButton(
-                onPressed: provider.isLoading ? null : () async {
-                  final gold = double.tryParse(_goldPriceController.text) ?? 125000.0;
-                  final silver = double.tryParse(_silverPriceController.text) ?? 1500.0;
-                  await context.read<AdminProvider>().saveZakatSettings(gold, silver);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Settings saved successfully')));
-                    Navigator.pop(context);
-                  }
-                },
+                onPressed: provider.isLoading
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final nav = Navigator.of(context);
+                        try {
+                          await context.read<AdminProvider>().saveZakatSettings(
+                                _exchangeRateController.text.trim(),
+                                _goldOverrideController.text.trim(),
+                              );
+                          if (mounted) {
+                            messenger.showSnackBar(const SnackBar(content: Text('Zakat settings saved')));
+                            nav.pop();
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            messenger.showSnackBar(SnackBar(content: Text('Failed to save: $e')));
+                          }
+                        }
+                      },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: context.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 0,
                 ),
-                child: provider.isLoading 
-                  ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
-                  : const Text('Save Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                child: provider.isLoading
+                    ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
+                    : const Text('Save Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ],
