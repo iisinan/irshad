@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, TrendingUp, TrendingDown, Star, BarChart2, X, CheckCircle, AlertCircle, HelpCircle, ShieldCheck } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Search, TrendingUp, TrendingDown, Star, BarChart2, X, CheckCircle, AlertCircle, HelpCircle, ShieldCheck, Lock, Play, Video, ExternalLink } from 'lucide-react';
 import { fetchNgxStocks, fetchWatchlist, addToWatchlist, removeFromWatchlist, fetchSectors } from '../../services/api';
 import { getLivePollingInterval } from '../../utils/marketHours';
+import { parseVideoSource } from '../../utils/videoFormat';
 import CompanyLogo from '../CompanyLogo';
+import PricingModal from '../PricingModal';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Skeleton from '../ui/Skeleton';
@@ -62,7 +65,7 @@ const TH = ({ children, right, center, style }) => (
   </th>
 );
 
-const StockRow = React.memo(({ stock, idx, isWatched, onToggle }) => {
+const StockRow = React.memo(({ stock, idx, isWatched, onToggle, onWatchVideo, onUpgrade }) => {
   const isPos  = Number(stock.price_change_pct ?? 0) >= 0;
   const cfg = getStatusConfig(stock);
 
@@ -88,8 +91,32 @@ const StockRow = React.memo(({ stock, idx, isWatched, onToggle }) => {
         >
           <CompanyLogo symbol={stock.symbol} logoUrl={stock.logo_url} size={42} radius={12} />
           <div>
-            <div style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.86rem', lineHeight: 1.2, letterSpacing: '-0.2px' }}>
-              {stock.symbol}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.86rem', lineHeight: 1.2, letterSpacing: '-0.2px' }}>
+                {stock.symbol}
+              </span>
+              {stock.has_video && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (stock.video_locked) onUpgrade();
+                    else onWatchVideo(stock);
+                  }}
+                  title={stock.video_locked ? 'Upgrade to Rawdha or Noor to watch video' : 'Watch video analysis'}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '4px',
+                    padding: '2px 8px', borderRadius: '100px', border: 'none', cursor: 'pointer',
+                    fontSize: '0.68rem', fontWeight: 800,
+                    background: stock.video_locked ? 'rgba(217,119,6,0.12)' : 'var(--primary-50)',
+                    color: stock.video_locked ? '#D97706' : 'var(--primary)',
+                  }}
+                >
+                  {stock.video_locked ? <Lock size={10} /> : <Play size={10} fill="currentColor" />}
+                  Video
+                </button>
+              )}
             </div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
               {stock.name}
@@ -132,7 +159,7 @@ const StockRow = React.memo(({ stock, idx, isWatched, onToggle }) => {
 });
 
 /* ─── Mobile Stock Card — shown on small screens ────────── */
-const MobileStockCard = React.memo(({ stock, idx, isWatched, onToggle }) => {
+const MobileStockCard = React.memo(({ stock, idx, isWatched, onToggle, onWatchVideo, onUpgrade }) => {
   const isPos = Number(stock.price_change_pct ?? 0) >= 0;
   const cfg = getStatusConfig(stock);
   const statusColors = {
@@ -151,8 +178,29 @@ const MobileStockCard = React.memo(({ stock, idx, isWatched, onToggle }) => {
 
       {/* Main info */}
       <Link to={`/market/${stock.symbol}/aaoifi`} state={{ stock }} style={{ textDecoration: 'none', flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 900, color: 'var(--text-dark)', fontSize: '0.92rem', letterSpacing: '-0.3px' }}>{stock.symbol}</span>
+          {stock.has_video && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (stock.video_locked) onUpgrade();
+                else onWatchVideo(stock);
+              }}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 3,
+                padding: '2px 7px', borderRadius: 100, border: 'none', cursor: 'pointer',
+                fontSize: '0.64rem', fontWeight: 800,
+                background: stock.video_locked ? 'rgba(217,119,6,0.12)' : 'var(--primary-50)',
+                color: stock.video_locked ? '#D97706' : 'var(--primary)',
+              }}
+            >
+              {stock.video_locked ? <Lock size={9} /> : <Play size={9} fill="currentColor" />}
+              Video
+            </button>
+          )}
         </div>
         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>{stock.name}</div>
         <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 2, fontWeight: 600 }}>{normSector(stock.sector)}</div>
@@ -173,6 +221,8 @@ const MobileStockCard = React.memo(({ stock, idx, isWatched, onToggle }) => {
 /* ─── Main component ─────────────────────────────────────────────────────── */
 export default function MarketTab() {
   const queryClient = useQueryClient();
+  const [activeVideoStock, setActiveVideoStock] = useState(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const { data: stocks = [], isLoading, error, refetch } = useQuery({
     queryKey: ['marketData', 'v2'],
@@ -452,6 +502,8 @@ export default function MarketTab() {
                       idx={i}
                       isWatched={watchlist.includes(stock.symbol)}
                       onToggle={handleToggle}
+                      onWatchVideo={setActiveVideoStock}
+                      onUpgrade={() => setShowUpgradeModal(true)}
                     />
                   ))}
                 </tbody>
@@ -467,12 +519,98 @@ export default function MarketTab() {
                   idx={i}
                   isWatched={watchlist.includes(stock.symbol)}
                   onToggle={handleToggle}
+                  onWatchVideo={setActiveVideoStock}
+                  onUpgrade={() => setShowUpgradeModal(true)}
                 />
               ))}
             </div>
           </>
         )}
       </div>
+
+      {showUpgradeModal && <PricingModal onClose={() => setShowUpgradeModal(false)} />}
+
+      {activeVideoStock?.video_url && !activeVideoStock?.video_locked && createPortal((() => {
+        const videoInfo = parseVideoSource(activeVideoStock.video_url);
+        const modalWidth = videoInfo.isPortrait ? 420 : 820;
+        return (
+          <div
+            onClick={() => setActiveVideoStock(null)}
+            style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100000, padding: 20 }}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              className="animate-fade-in"
+              style={{ background: 'var(--bg)', borderRadius: 22, width: '100%', maxWidth: modalWidth, overflow: 'hidden', boxShadow: '0 32px 64px rgba(0,0,0,0.35)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column' }}
+            >
+              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-section)', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--primary-50)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Video size={17} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {activeVideoStock.video_title || `${activeVideoStock.symbol} Video Analysis`}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                      {videoInfo.label} · Rawdha &amp; Noor Exclusive
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveVideoStock(null)}
+                  style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', flexShrink: 0 }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div style={{ background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
+                {videoInfo.type === 'youtube' ? (
+                  <div style={{ width: '100%', aspectRatio: videoInfo.isPortrait ? '9 / 16' : '16 / 9', maxHeight: '78vh' }}>
+                    <iframe
+                      src={videoInfo.embedUrl}
+                      title={activeVideoStock.video_title || `${activeVideoStock.symbol} Video`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                    />
+                  </div>
+                ) : videoInfo.type === 'instagram' ? (
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', background: '#0f172a' }}>
+                    {videoInfo.embedUrl && (
+                      <iframe
+                        src={videoInfo.embedUrl}
+                        title={activeVideoStock.video_title || `${activeVideoStock.symbol} Instagram Video`}
+                        allowFullScreen
+                        style={{ width: '100%', height: '68vh', maxHeight: 620, border: 'none', display: 'block', background: '#fff' }}
+                      />
+                    )}
+                    <div style={{ padding: '12px 16px', width: '100%', display: 'flex', justifyContent: 'center', background: 'var(--bg-section)', borderTop: '1px solid var(--border)' }}>
+                      <a
+                        href={videoInfo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 18px', borderRadius: 100, background: 'var(--primary)', color: '#fff', fontWeight: 700, fontSize: '0.8rem', textDecoration: 'none' }}
+                      >
+                        <ExternalLink size={14} /> Open in Instagram
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <video
+                    controls
+                    autoPlay
+                    playsInline
+                    src={videoInfo.url}
+                    style={{ width: '100%', maxHeight: '78vh', display: 'block', objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
 
     </div>
   );

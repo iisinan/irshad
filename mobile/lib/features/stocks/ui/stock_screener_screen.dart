@@ -4,6 +4,8 @@ import '../../../core/api/api_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/company_avatar.dart';
 import '../../../core/widgets/stock_screen_counter_badge.dart';
+import '../../../core/widgets/ticker_video_player_dialog.dart';
+import '../../../core/widgets/upgrade_paywall_bottom_sheet.dart';
 import 'stock_detail_screen.dart';
 import '../providers/stock_provider.dart';
 
@@ -542,6 +544,60 @@ class _StockScreenerScreenState extends State<StockScreenerScreen> {
                               child: Text(
                                 stock['industry'].toString().toUpperCase(),
                                 style: TextStyle(color: context.textDark.withOpacity(0.7), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                              ),
+                            ),
+                          if (stock['has_video'] == true)
+                            GestureDetector(
+                              onTap: () {
+                                if (stock['video_locked'] == true) {
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => const UpgradePaywallBottomSheet(
+                                      requiredTier: 'pro',
+                                      featureKey: 'ticker_video',
+                                      message: 'Ticker video breakdowns are exclusive to Rawdha and Noor plans.',
+                                    ),
+                                  );
+                                } else if (stock['video_url'] != null && stock['video_url'].toString().isNotEmpty) {
+                                  showDialog(
+                                    context: context,
+                                    builder: (_) => TickerVideoPlayerDialog(
+                                      title: (stock['video_title'] ?? '${stock['symbol']} Video Analysis').toString(),
+                                      url: stock['video_url'].toString(),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: stock['video_locked'] == true
+                                      ? const Color(0xFFD97706).withOpacity(0.14)
+                                      : context.primary.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(100),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      stock['video_locked'] == true ? Icons.lock_rounded : Icons.play_arrow_rounded,
+                                      size: 11,
+                                      color: stock['video_locked'] == true ? const Color(0xFFD97706) : context.primary,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'VIDEO',
+                                      style: TextStyle(
+                                        color: stock['video_locked'] == true ? const Color(0xFFD97706) : context.primary,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                         ],

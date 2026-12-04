@@ -43,7 +43,7 @@ class StockController extends Controller
         $cacheKey = "stocks.index.page.{$page}.per.{$perPage}";
         $stocks = $this->safeTaggedCache(['stocks'])->remember($cacheKey, 300, function () use ($perPage) {
             return Company::where('is_active', true)
-                ->select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'fund_details', 'market_cap', 'pe_ratio'])
+                ->select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'video_url', 'video_title', 'fund_details', 'market_cap', 'pe_ratio'])
                 ->with('aaoifiScreening')
                 ->orderBy('symbol', 'asc')
                 ->paginate($perPage)
@@ -61,7 +61,30 @@ class StockController extends Controller
                 });
         });
 
+        $this->applyVideoAccessFlags($stocks, request()->user('sanctum'));
+
         return $this->success($stocks);
+    }
+
+    /**
+     * Attach has_video / video_locked flags and strip video_url for Miftah/guest users.
+     */
+    private function applyVideoAccessFlags($paginator, ?\App\Models\User $user): void
+    {
+        $canWatchVideo = $user && (
+            in_array($user->role, ['admin', 'scholar']) ||
+            in_array($user->tier?->slug, ['pro', 'max'])
+        );
+
+        $paginator->getCollection()->transform(function ($company) use ($canWatchVideo) {
+            $hasVideo = !empty($company->video_url);
+            $company->has_video = $hasVideo;
+            $company->video_locked = $hasVideo && !$canWatchVideo;
+            if (!$canWatchVideo) {
+                $company->video_url = null;
+            }
+            return $company;
+        });
     }
 
     /**
@@ -302,7 +325,7 @@ class StockController extends Controller
             $query = Company::where('is_active', true)->select([
                 'id', 'name', 'symbol', 'sector', 'current_status', 'asset_class',
                 'latest_price', 'price_change', 'price_change_pct',
-                'market_cap', 'pe_ratio', 'eps', 'logo_url', 'fund_details',
+                'market_cap', 'pe_ratio', 'eps', 'logo_url', 'video_url', 'video_title', 'fund_details',
             ])->orderBy('symbol', 'asc');
 
             if ($request->has('status') && ! empty($request->status)) {
@@ -331,6 +354,8 @@ class StockController extends Controller
                 return $company;
             });
         });
+
+        $this->applyVideoAccessFlags($stocks, $request->user('sanctum'));
 
         return $this->success($stocks);
     }
