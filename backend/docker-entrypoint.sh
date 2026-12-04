@@ -15,6 +15,9 @@ php artisan view:clear
 # Ensure public/storage symlink exists for uploaded resources/products
 php artisan storage:link || true
 
+# Trigger a non-blocking live price sync on boot so deploys always have fresh prices
+(php artisan app:sync-live-prices >/dev/null 2>&1 &)
+
 # Export default PORT if not set
 export PORT=${PORT:-8080}
 sed -i "s/--port=8080/--port=${PORT}/g" /var/www/supervisord.conf
