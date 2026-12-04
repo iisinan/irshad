@@ -12,10 +12,11 @@ import {
   BrainCircuit, BarChart2, Newspaper, Clock, RefreshCw,
   ChevronDown, ChevronUp, MessageSquare, DollarSign, Percent,
   Info, TrendingDown, Award, BookOpen, Zap, Bell, Search, User,
-  Video, Lock
+  Video, Lock, Play
 } from 'lucide-react';
 import api, { fetchAaoifiScreening, fetchStockDetails, updateAaoifiData, chatAboutStock, fetchNgxStocks, fetchPortfolio, addToWatchlist, fetchWatchlist, removeFromWatchlist } from '../services/api';
 import { getLivePollingInterval } from '../utils/marketHours';
+import { parseVideoSource } from '../utils/videoFormat';
 import { useAuth } from '../context/AuthContext';
 import { formatAppJustification } from '../utils/screeningFormatter';
 import { toastSuccess, toastError } from '../utils/toast';
@@ -306,6 +307,7 @@ const AaoifiScreening = () => {
   const [isInitialLoad,   setIsInitialLoad]   = useState(true);
   const [verdictExpanded, setVerdictExpanded] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [showVideoModal, setShowVideoModal] = useState(false);
 
   useEffect(() => {
     if (!queryLoading && !isFetching) {
@@ -428,6 +430,91 @@ const AaoifiScreening = () => {
     return (
       <div style={{ maxWidth:520,margin:'80px auto',padding:48,textAlign:'center',background:'var(--bg-section)',borderRadius:28,border:'1px solid var(--border)' }}>
         {showUpgradeModal && <PricingModal onClose={() => setShowUpgradeModal(false)} />}
+
+      {/* ══ TICKER VIDEO MODAL ══ */}
+      {showVideoModal && stock?.video_url && !stock?.video_locked && createPortal((() => {
+        const videoInfo = parseVideoSource(stock.video_url);
+        const modalWidth = videoInfo.isPortrait ? 420 : 820;
+
+        return (
+          <div
+            onClick={() => setShowVideoModal(false)}
+            style={{ position:'fixed',inset:0,backgroundColor:'rgba(0,0,0,0.72)',backdropFilter:'blur(10px)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100000,padding:20 }}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              className="animate-fade-in"
+              style={{ background:'var(--bg)',borderRadius:22,width:'100%',maxWidth:modalWidth,overflow:'hidden',boxShadow:'0 32px 64px rgba(0,0,0,0.35)',border:'1px solid var(--border)',display:'flex',flexDirection:'column' }}
+            >
+              <div style={{ padding:'16px 20px',borderBottom:'1px solid var(--border)',display:'flex',justifyContent:'space-between',alignItems:'center',background:'var(--bg-section)',gap:12 }}>
+                <div style={{ display:'flex',alignItems:'center',gap:10,minWidth:0 }}>
+                  <div style={{ width:34,height:34,borderRadius:10,background:'var(--primary-50)',color:'var(--primary)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
+                    <Video size={17} />
+                  </div>
+                  <div style={{ minWidth:0 }}>
+                    <div style={{ fontSize:'0.95rem',fontWeight:800,color:'var(--text-dark)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis' }}>
+                      {stock?.video_title || `${symbol} Video Analysis`}
+                    </div>
+                    <div style={{ fontSize:'0.7rem',fontWeight:700,color:'var(--text-muted)' }}>
+                      {videoInfo.label} · Rawdha &amp; Noor Exclusive
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVideoModal(false)}
+                  style={{ background:'var(--bg)',border:'1px solid var(--border)',borderRadius:'50%',width:32,height:32,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'var(--text-muted)',flexShrink:0 }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ background:'#000',display:'flex',alignItems:'center',justifyContent:'center',width:'100%' }}>
+                {videoInfo.type === 'youtube' ? (
+                  <div style={{ width:'100%',aspectRatio:videoInfo.isPortrait ? '9 / 16' : '16 / 9',maxHeight:'78vh' }}>
+                    <iframe
+                      src={videoInfo.embedUrl}
+                      title={stock?.video_title || `${symbol} Video`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      style={{ width:'100%',height:'100%',border:'none',display:'block' }}
+                    />
+                  </div>
+                ) : videoInfo.type === 'instagram' ? (
+                  <div style={{ width:'100%',display:'flex',flexDirection:'column',alignItems:'center',background:'#0f172a' }}>
+                    {videoInfo.embedUrl ? (
+                      <iframe
+                        src={videoInfo.embedUrl}
+                        title={stock?.video_title || `${symbol} Instagram Video`}
+                        allowFullScreen
+                        style={{ width:'100%',height:'68vh',maxHeight:620,border:'none',display:'block',background:'#fff' }}
+                      />
+                    ) : null}
+                    <div style={{ padding:'12px 16px',width:'100%',display:'flex',justifyContent:'center',background:'var(--bg-section)',borderTop:'1px solid var(--border)' }}>
+                      <a
+                        href={videoInfo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display:'inline-flex',alignItems:'center',gap:6,padding:'9px 18px',borderRadius:100,background:'var(--primary)',color:'#fff',fontWeight:700,fontSize:'0.8rem',textDecoration:'none' }}
+                      >
+                        <ExternalLink size={14} /> Open in Instagram
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <video
+                    controls
+                    autoPlay
+                    playsInline
+                    src={videoInfo.url}
+                    style={{ width:'100%',maxHeight:'78vh',display:'block',objectFit:'contain' }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
         
         {isLimitError ? (
           <>
@@ -1173,17 +1260,33 @@ const AaoifiScreening = () => {
                   <Crown size={14} /> Upgrade to Unlock
                 </button>
               </div>
-            ) : (
-              <div style={{ borderRadius:14,overflow:'hidden',background:'#000',border:'1px solid var(--border)' }}>
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={stock.video_url}
-                  style={{ width:'100%',maxHeight:200,display:'block' }}
-                />
-              </div>
-            )}
+            ) : (() => {
+              const videoInfo = parseVideoSource(stock.video_url);
+              return (
+                <button
+                  type="button"
+                  onClick={() => setShowVideoModal(true)}
+                  style={{
+                    width:'100%',borderRadius:16,overflow:'hidden',background:'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+                    border:'1px solid var(--border)',padding:'24px 16px',cursor:'pointer',
+                    display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:10,
+                    transition:'transform 0.18s ease, box-shadow 0.18s ease',
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 10px 24px rgba(0,0,0,0.14)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}
+                >
+                  <div style={{ width:48,height:48,borderRadius:'50%',background:'var(--primary)',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 6px 18px rgba(69, 165, 138,0.4)' }}>
+                    <Play size={22} fill="#fff" style={{ marginLeft:2 }} />
+                  </div>
+                  <div style={{ fontSize:'0.84rem',fontWeight:800,color:'#fff' }}>
+                    Click to Watch {videoInfo.label}
+                  </div>
+                  <span style={{ fontSize:'0.68rem',fontWeight:700,padding:'3px 10px',borderRadius:100,background:'rgba(255,255,255,0.12)',color:'rgba(255,255,255,0.85)' }}>
+                    Opens in Player Modal
+                  </span>
+                </button>
+              );
+            })()}
           </div>
         )}
 
@@ -1306,6 +1409,91 @@ const AaoifiScreening = () => {
       )}
 
       {showUpgradeModal && <PricingModal onClose={() => setShowUpgradeModal(false)} />}
+
+      {/* ══ TICKER VIDEO MODAL ══ */}
+      {showVideoModal && stock?.video_url && !stock?.video_locked && createPortal((() => {
+        const videoInfo = parseVideoSource(stock.video_url);
+        const modalWidth = videoInfo.isPortrait ? 420 : 820;
+
+        return (
+          <div
+            onClick={() => setShowVideoModal(false)}
+            style={{ position:'fixed',inset:0,backgroundColor:'rgba(0,0,0,0.72)',backdropFilter:'blur(10px)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100000,padding:20 }}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              className="animate-fade-in"
+              style={{ background:'var(--bg)',borderRadius:22,width:'100%',maxWidth:modalWidth,overflow:'hidden',boxShadow:'0 32px 64px rgba(0,0,0,0.35)',border:'1px solid var(--border)',display:'flex',flexDirection:'column' }}
+            >
+              <div style={{ padding:'16px 20px',borderBottom:'1px solid var(--border)',display:'flex',justifyContent:'space-between',alignItems:'center',background:'var(--bg-section)',gap:12 }}>
+                <div style={{ display:'flex',alignItems:'center',gap:10,minWidth:0 }}>
+                  <div style={{ width:34,height:34,borderRadius:10,background:'var(--primary-50)',color:'var(--primary)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0 }}>
+                    <Video size={17} />
+                  </div>
+                  <div style={{ minWidth:0 }}>
+                    <div style={{ fontSize:'0.95rem',fontWeight:800,color:'var(--text-dark)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis' }}>
+                      {stock?.video_title || `${symbol} Video Analysis`}
+                    </div>
+                    <div style={{ fontSize:'0.7rem',fontWeight:700,color:'var(--text-muted)' }}>
+                      {videoInfo.label} · Rawdha &amp; Noor Exclusive
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVideoModal(false)}
+                  style={{ background:'var(--bg)',border:'1px solid var(--border)',borderRadius:'50%',width:32,height:32,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',color:'var(--text-muted)',flexShrink:0 }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ background:'#000',display:'flex',alignItems:'center',justifyContent:'center',width:'100%' }}>
+                {videoInfo.type === 'youtube' ? (
+                  <div style={{ width:'100%',aspectRatio:videoInfo.isPortrait ? '9 / 16' : '16 / 9',maxHeight:'78vh' }}>
+                    <iframe
+                      src={videoInfo.embedUrl}
+                      title={stock?.video_title || `${symbol} Video`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      style={{ width:'100%',height:'100%',border:'none',display:'block' }}
+                    />
+                  </div>
+                ) : videoInfo.type === 'instagram' ? (
+                  <div style={{ width:'100%',display:'flex',flexDirection:'column',alignItems:'center',background:'#0f172a' }}>
+                    {videoInfo.embedUrl ? (
+                      <iframe
+                        src={videoInfo.embedUrl}
+                        title={stock?.video_title || `${symbol} Instagram Video`}
+                        allowFullScreen
+                        style={{ width:'100%',height:'68vh',maxHeight:620,border:'none',display:'block',background:'#fff' }}
+                      />
+                    ) : null}
+                    <div style={{ padding:'12px 16px',width:'100%',display:'flex',justifyContent:'center',background:'var(--bg-section)',borderTop:'1px solid var(--border)' }}>
+                      <a
+                        href={videoInfo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display:'inline-flex',alignItems:'center',gap:6,padding:'9px 18px',borderRadius:100,background:'var(--primary)',color:'#fff',fontWeight:700,fontSize:'0.8rem',textDecoration:'none' }}
+                      >
+                        <ExternalLink size={14} /> Open in Instagram
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <video
+                    controls
+                    autoPlay
+                    playsInline
+                    src={videoInfo.url}
+                    style={{ width:'100%',maxHeight:'78vh',display:'block',objectFit:'contain' }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
 
       {showAddHolding && (
         <AddHoldingModal 
