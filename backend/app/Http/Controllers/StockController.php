@@ -38,14 +38,15 @@ class StockController extends Controller
     public function index(): JsonResponse
     {
         // Now returns paginated by default
-        $page = request()->input('page', 1);
-        $cacheKey = "stocks.index.page.{$page}";
-        $stocks = $this->safeTaggedCache(['stocks'])->remember($cacheKey, 300, function () {
+        $page = max((int) request()->input('page', 1), 1);
+        $perPage = min(max((int) request()->input('per_page', 20), 1), 1000);
+        $cacheKey = "stocks.index.page.{$page}.per.{$perPage}";
+        $stocks = $this->safeTaggedCache(['stocks'])->remember($cacheKey, 300, function () use ($perPage) {
             return Company::where('is_active', true)
                 ->select(['id', 'name', 'symbol', 'sector', 'current_status', 'asset_class', 'latest_price', 'price_change_pct', 'logo_url', 'fund_details', 'market_cap', 'pe_ratio'])
                 ->with('aaoifiScreening')
                 ->orderBy('symbol', 'asc')
-                ->paginate(20)
+                ->paginate($perPage)
                 ->through(function ($company) {
                     $ratio = $company->aaoifiScreening ? (float) $company->aaoifiScreening->impermissible_income_ratio : 0;
                     $ratioPct = $ratio;
