@@ -34,13 +34,14 @@ export default function AdminTickerEditor() {
   const [videoUploadMode, setVideoUploadMode] = useState('file'); // 'file' | 'url'
 
   useEffect(() => {
-    if (user?.role !== 'admin' && user?.role !== 'scholar') {
+    if (!user) return;
+    if (user.role !== 'admin' && user.role !== 'scholar') {
       navigate('/portfolio');
       return;
     }
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, user, navigate]);
+  }, [symbol, user?.id, user?.role, navigate]);
 
   const loadData = async () => {
     try {
