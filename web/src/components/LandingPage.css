@@ -519,6 +519,24 @@
   flex-shrink: 0;
 }
 
+.lp-status-pill--blurred {
+  background: var(--lp-surface-subtle);
+  color: var(--lp-muted);
+  border: 1px solid var(--lp-hairline-strong);
+  overflow: hidden;
+  position: relative;
+}
+
+.lp-status-pill-blur {
+  display: inline-block;
+  filter: blur(5px);
+  -webkit-filter: blur(5px);
+  opacity: 0.72;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
 /* ─── Sections & Telemetry Band ───────────────────────── */
 .lp-band {
   padding-block: clamp(2.75rem, 5vw, 4.75rem);

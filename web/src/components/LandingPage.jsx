@@ -83,59 +83,17 @@ const CompanyAvatar = ({ symbol, logoUrl, size = 40 }) => {
   );
 };
 
-const StatusPill = ({ verdict }) => {
-  const rawStatus = typeof verdict === 'object' ? verdict?.status : verdict;
-  const purif = typeof verdict === 'object' ? verdict?.purification_required : false;
-  const key = (rawStatus || 'doubtful').toLowerCase();
-
-  const map = {
-    halal: {
-      label: purif ? 'Compliant · Purify' : 'Halal',
-      bg: purif ? 'rgba(245, 158, 11, 0.14)' : 'var(--halal-bg)',
-      color: purif ? '#D97706' : 'var(--halal)',
-      border: purif ? 'rgba(245, 158, 11, 0.35)' : 'var(--halal-border)',
-    },
-    compliant: {
-      label: purif ? 'Compliant · Purify' : 'Halal',
-      bg: purif ? 'rgba(245, 158, 11, 0.14)' : 'var(--halal-bg)',
-      color: purif ? '#D97706' : 'var(--halal)',
-      border: purif ? 'rgba(245, 158, 11, 0.35)' : 'var(--halal-border)',
-    },
-    non_compliant: {
-      label: 'Non-Compliant',
-      bg: 'var(--non-compliant-bg)',
-      color: 'var(--non-compliant)',
-      border: 'var(--non-compliant-border)',
-    },
-    'non-compliant': {
-      label: 'Non-Compliant',
-      bg: 'var(--non-compliant-bg)',
-      color: 'var(--non-compliant)',
-      border: 'var(--non-compliant-border)',
-    },
-    doubtful: {
-      label: 'Doubtful',
-      bg: 'var(--doubtful-bg)',
-      color: 'var(--doubtful)',
-      border: 'var(--doubtful-border)',
-    },
-  };
-
-  const s = map[key] || map.doubtful;
-
-  return (
-    <span
-      className="lp-status-pill"
-      style={{
-        background: s.bg,
-        color: s.color,
-        border: `1px solid ${s.border}`,
-      }}
-    >
-      {s.label}
+const StatusPill = () => (
+  <span
+    className="lp-status-pill lp-status-pill--blurred"
+    title="Sign in or click equity to view Shariah verdict"
+    aria-label="Shariah verdict blurred"
+  >
+    <span className="lp-status-pill-blur" aria-hidden="true">
+      Shariah Verdict
     </span>
-  );
-};
+  </span>
+);
 
 const useReveal = (threshold = 0.08) => {
   const [visible, setVisible] = useState(false);
