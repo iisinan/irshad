@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Search, Plus, CheckCircle2, Lock, ShieldCheck, Trash2, FileText, UploadCloud, Calendar, Bell, ArrowLeft, AlertCircle, RefreshCw, Sparkles, Check } from 'lucide-react';
-import api, { fetchNgxStocks, linkBroker, parseStatement } from '../../services/api';
+import api, { fetchNgxStocks, linkBroker, parseStatement, searchStocks } from '../../services/api';
 import CompanyLogo from '../CompanyLogo';
 import { useAuth } from '../../context/AuthContext';
 
@@ -143,6 +143,138 @@ const ZAKAT_ASKED_KEY = 'irshad_zakat_date_asked';
 
 const getTodayIso = () => new Date().toISOString().split('T')[0];
 
+const mergeStocksBySymbol = (existing, incoming) => {
+  if (!Array.isArray(incoming) || incoming.length === 0) return existing;
+  const map = new Map();
+  for (const item of existing) {
+    const sym = String(item?.symbol || '').trim().toUpperCase();
+    if (sym) map.set(sym, item);
+  }
+  for (const item of incoming) {
+    const sym = String(item?.symbol || '').trim().toUpperCase();
+    if (sym) map.set(sym, { ...(map.get(sym) || {}), ...item });
+  }
+  return Array.from(map.values());
+};
+
+const filterAndRankStocks = (stocks, rawQuery, limit = 8) => {
+  const val = String(rawQuery || '').trim().toUpperCase();
+  if (!val || !Array.isArray(stocks) || stocks.length === 0) return [];
+
+  const ranked = [];
+  for (const s of stocks) {
+    const sym = String(s?.symbol || '').toUpperCase();
+    const name = String(s?.name || '').toUpperCase();
+    if (!sym && !name) continue;
+
+    let rank = -1;
+    if (sym === val) rank = 0;
+    else if (sym.startsWith(val)) rank = 1;
+    else if (sym.includes(val)) rank = 2;
+    else if (name.startsWith(val)) rank = 3;
+    else if (name.includes(val)) rank = 4;
+
+    if (rank !== -1) ranked.push({ stock: s, rank, sym });
+  }
+
+  ranked.sort((a, b) => a.rank - b.rank || a.sym.localeCompare(b.sym));
+  return ranked.slice(0, limit).map(entry => entry.stock);
+};
+
+function StockSearchDropdown({ stocks, isLoading, query, onSelect, showPrice = true }) {
+  const anchorRef = useRef(null);
+  const [coords, setCoords] = useState(null);
+
+  useEffect(() => {
+    const updatePosition = () => {
+      const el = anchorRef.current?.parentElement;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const width = Math.min(Math.max(rect.width, 300), window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const openAbove = spaceBelow < 180 && rect.top > 220;
+
+      setCoords({
+        left,
+        width,
+        top: openAbove ? undefined : rect.bottom + 6,
+        bottom: openAbove ? window.innerHeight - rect.top + 6 : undefined,
+        maxHeight: Math.min(240, Math.max(140, openAbove ? rect.top - 16 : spaceBelow)),
+      });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [query, stocks.length]);
+
+  if (!String(query || '').trim()) return null;
+
+  return (
+    <>
+      <span ref={anchorRef} style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }} />
+      {coords && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: coords.top,
+            bottom: coords.bottom,
+            left: coords.left,
+            width: coords.width,
+            maxHeight: coords.maxHeight,
+            overflowY: 'auto',
+            background: 'var(--bg)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            zIndex: 150000,
+            boxShadow: '0 14px 36px rgba(0,0,0,0.18)',
+            animation: 'slideUpFade 0.15s ease',
+          }}
+        >
+          {stocks.length > 0 ? (
+            stocks.map((stock, i) => (
+              <div
+                key={stock.symbol}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onSelect(stock);
+                }}
+                style={{ padding: '11px 14px', cursor: 'pointer', borderBottom: i === stocks.length - 1 ? 'none' : '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', transition: 'background 0.15s' }}
+                onMouseEnter={e => e.currentTarget.style.background = 'var(--primary-10)'}
+                onMouseLeave={e => e.currentTarget.style.background = 'var(--bg)'}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <CompanyLogo symbol={stock.symbol} logoUrl={stock.logo_url} size={30} radius={8} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.84rem' }}>{stock.symbol}</div>
+                    <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }}>{stock.name}</div>
+                  </div>
+                </div>
+                {showPrice && (
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: '0.79rem', fontWeight: 800, color: 'var(--text-dark)' }}>₦{Number(stock.daily_prices?.[0]?.price || stock.latest_price || 0).toFixed(2)}</div>
+                    <div style={{ fontSize: '0.64rem', color: 'var(--text-light)' }}>Current Price</div>
+                  </div>
+                )}
+              </div>
+            ))
+          ) : (
+            <div style={{ padding: '12px 14px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', textAlign: 'center' }}>
+              {isLoading ? 'Searching NGX stocks...' : `No stocks found matching "${String(query).trim().toUpperCase()}"`}
+            </div>
+          )}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLinked, initialTab, initialSymbol, initialPrice, existingSymbols = [], onUpgrade }) {
   const { user } = useAuth();
   const tierSlug = user?.tier?.slug || 'free';
@@ -152,7 +284,8 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
   const [rows, setRows] = useState([{ id: Date.now(), sym: initialSymbol || '', sh: '', pr: initialPrice || '', date: getTodayIso() }]);
   const [activeRowId, setActiveRowId] = useState(null);
   const [allStocks, setAllStocks] = useState([]);
-  const [filteredStocks, setFilteredStocks] = useState([]);
+  const [stocksLoading, setStocksLoading] = useState(true);
+  const [remoteSearching, setRemoteSearching] = useState(false);
 
   // Broker State
   const [linking, setLinking] = useState(false);
@@ -166,7 +299,17 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
   const modalRef = useRef(null);
 
   useEffect(() => {
-    fetchNgxStocks().then(res => setAllStocks(res.data || [])).catch(console.error);
+    let active = true;
+    setStocksLoading(true);
+    fetchNgxStocks()
+      .then(res => {
+        if (active) setAllStocks(prev => mergeStocksBySymbol(prev, res?.data || []));
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (active) setStocksLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -182,20 +325,16 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
   const handleRowChange = (id, field, value) => {
     setRows(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r));
     if (field === 'sym') {
-      const val = value.toUpperCase();
-      if (val.length > 0) {
-        const filtered = allStocks.filter(s => s.symbol.includes(val) || s.name.toUpperCase().includes(val)).slice(0, 5);
-        setFilteredStocks(filtered);
-        setActiveRowId(id);
-      } else {
-        setActiveRowId(null);
-      }
+      setActiveRowId(value.trim().length > 0 ? id : null);
     }
   };
 
-  const selectSymbolForRow = (id, s) => {
+  const selectSymbolForRow = (id, stockOrSymbol) => {
+    const s = typeof stockOrSymbol === 'string' ? stockOrSymbol : stockOrSymbol?.symbol;
     let priceToFill = '';
-    const match = allStocks.find(x => x.symbol === s);
+    const match = typeof stockOrSymbol === 'object' && stockOrSymbol
+      ? stockOrSymbol
+      : allStocks.find(x => String(x.symbol).toUpperCase() === String(s).toUpperCase());
     if (match) {
       const latestPrice = match.daily_prices?.[0]?.price || match.latest_price;
       if (latestPrice) priceToFill = Number(latestPrice).toFixed(2);
@@ -221,6 +360,52 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
   const [statementPassword, setStatementPassword] = useState('');
   const [pendingFile, setPendingFile] = useState(null);
   const fileInputRef = useRef(null);
+
+  const activeQuery = useMemo(() => {
+    if (activeRowId !== null) {
+      const r = rows.find(row => row.id === activeRowId);
+      return r?.sym || '';
+    }
+    if (activeImportRowId !== null) {
+      const h = importHoldings.find(row => row.id === activeImportRowId);
+      return h?.sym || h?.symbol || '';
+    }
+    return '';
+  }, [activeRowId, activeImportRowId, rows, importHoldings]);
+
+  const filteredStocks = useMemo(
+    () => filterAndRankStocks(allStocks, activeQuery),
+    [allStocks, activeQuery]
+  );
+
+  useEffect(() => {
+    const trimmed = activeQuery.trim();
+    if (!trimmed || (allStocks.length > 0 && filteredStocks.length >= 5)) {
+      setRemoteSearching(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setRemoteSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await searchStocks(trimmed);
+        const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+        if (!cancelled && list.length > 0) {
+          setAllStocks(prev => mergeStocksBySymbol(prev, list));
+        }
+      } catch {
+        // Keep any existing local matches if live search fails
+      } finally {
+        if (!cancelled) setRemoteSearching(false);
+      }
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeQuery, allStocks.length, filteredStocks.length]);
 
   // Common Save Handler for both manual and imported holdings
   const handleSaveHoldings = async (holdingsToSave) => {
@@ -359,14 +544,7 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
     }));
 
     if (field === 'sym') {
-      const val = value.toUpperCase();
-      if (val.length > 0) {
-        const filtered = allStocks.filter(s => s.symbol.includes(val) || s.name.toUpperCase().includes(val)).slice(0, 5);
-        setFilteredStocks(filtered);
-        setActiveImportRowId(id);
-      } else {
-        setActiveImportRowId(null);
-      }
+      setActiveImportRowId(value.trim().length > 0 ? id : null);
     }
   };
 
@@ -621,7 +799,7 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
               <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
                 <div className="modal-body" style={{ minHeight: 0, padding: '32px', flex: 1, overflowY: 'auto', background: 'var(--bg)' }}>
                   {rows.map((row, index) => (
-                    <div key={row.id} className="holding-row-card" style={{ background: 'var(--bg)', padding: '24px', borderRadius: '16px', marginBottom: '24px', border: '1px solid var(--border)', position: 'relative' }}>
+                    <div key={row.id} className="holding-row-card" style={{ background: 'var(--bg)', padding: '24px', borderRadius: '16px', marginBottom: '24px', border: '1px solid var(--border)', position: 'relative', zIndex: activeRowId === row.id ? 25 : 1 }}>
                       {/* Row Header & Delete */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', gap: '8px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -646,25 +824,14 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
                           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-dark)', marginBottom: '10px' }}>Ticker Symbol</label>
                           <div style={{ position: 'relative' }}>
                             <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-                            <input value={row.sym} onChange={e => handleRowChange(row.id, 'sym', e.target.value)} onFocus={() => { if (row.sym) setActiveRowId(row.id); }} onBlur={() => setTimeout(() => setActiveRowId(null), 200)} placeholder="SEARCH STOCK..." style={{ width: '100%', padding: '12px 14px 12px 42px', borderRadius: '10px', border: '1px solid var(--border)', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dark)', outline: 'none', transition: 'border-color 0.2s', background: 'var(--bg)' }} onFocusCapture={e => { e.target.style.borderColor = 'var(--primary)'; }} onBlurCapture={e => { e.target.style.borderColor = 'var(--border)'; }} />
-                            {activeRowId === row.id && filteredStocks.length > 0 && (
-                              <div style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '12px', zIndex: 50, boxShadow: '0 8px 32px rgba(0,0,0,0.1)', overflow: 'hidden', animation: 'slideUpFade 0.2s ease', minWidth: '300px' }}>
-                                {filteredStocks.map((stock, i) => (
-                                  <div key={stock.symbol} onClick={() => selectSymbolForRow(row.id, stock.symbol)} style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: i === filteredStocks.length - 1 ? 'none' : '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', transition: 'background 0.2s' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--primary-10)'} onMouseLeave={e => e.currentTarget.style.background = 'var(--bg)'}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                      <CompanyLogo symbol={stock.symbol} logoUrl={stock.logo_url} size={32} radius={8} />
-                                      <div>
-                                        <div style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.84rem' }}>{stock.symbol}</div>
-                                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', maxWidth: '120px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stock.name}</div>
-                                      </div>
-                                    </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                      <div style={{ fontSize: '0.79rem', fontWeight: 800, color: 'var(--text-dark)' }}>₦{Number(stock.daily_prices?.[0]?.price || stock.latest_price || 0).toFixed(2)}</div>
-                                      <div style={{ fontSize: '0.66rem', color: 'var(--text-light)' }}>Current Price</div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
+                            <input value={row.sym} onChange={e => handleRowChange(row.id, 'sym', e.target.value)} onFocus={() => { if (row.sym.trim()) setActiveRowId(row.id); }} onBlur={() => setTimeout(() => setActiveRowId(null), 200)} placeholder="SEARCH STOCK..." autoComplete="off" style={{ width: '100%', padding: '12px 14px 12px 42px', borderRadius: '10px', border: '1px solid var(--border)', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dark)', outline: 'none', transition: 'border-color 0.2s', background: 'var(--bg)' }} onFocusCapture={e => { e.target.style.borderColor = 'var(--primary)'; }} onBlurCapture={e => { e.target.style.borderColor = 'var(--border)'; }} />
+                            {activeRowId === row.id && (
+                              <StockSearchDropdown
+                                stocks={filteredStocks}
+                                isLoading={stocksLoading || remoteSearching}
+                                query={row.sym}
+                                onSelect={(stock) => selectSymbolForRow(row.id, stock)}
+                              />
                             )}
                           </div>
                         </div>
@@ -940,6 +1107,7 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
                                 flexDirection: 'column',
                                 gap: '14px',
                                 position: 'relative',
+                                zIndex: activeImportRowId === h.id ? 25 : 1,
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -983,24 +1151,20 @@ export default function AddHoldingModal({ onClose, onAdd, isAdding, onBrokerLink
                                       type="text"
                                       value={h.sym || h.symbol}
                                       onChange={e => handleImportRowChange(h.id, 'sym', e.target.value)}
+                                      onFocus={() => { if ((h.sym || h.symbol || '').trim()) setActiveImportRowId(h.id); }}
+                                      onBlur={() => setTimeout(() => setActiveImportRowId(null), 200)}
                                       placeholder="e.g. MTNN"
+                                      autoComplete="off"
                                       style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', fontSize: '0.85rem', fontWeight: 700, outline: 'none', background: 'var(--bg-section)', color: 'var(--text-dark)' }}
                                     />
-                                    {activeImportRowId === h.id && filteredStocks.length > 0 && (
-                                      <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '12px', marginTop: '6px', boxShadow: '0 12px 32px rgba(0,0,0,0.15)', zIndex: 100, maxHeight: '200px', overflowY: 'auto' }}>
-                                        {filteredStocks.map(s => (
-                                          <div
-                                            key={s.symbol}
-                                            onClick={() => selectImportSymbolForRow(h.id, s)}
-                                            style={{ padding: '10px 14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)' }}
-                                            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-section)'}
-                                            onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                                          >
-                                            <span style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-dark)' }}>{s.symbol}</span>
-                                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{s.name}</span>
-                                          </div>
-                                        ))}
-                                      </div>
+                                    {activeImportRowId === h.id && (
+                                      <StockSearchDropdown
+                                        stocks={filteredStocks}
+                                        isLoading={stocksLoading || remoteSearching}
+                                        query={h.sym || h.symbol}
+                                        onSelect={(stock) => selectImportSymbolForRow(h.id, stock)}
+                                        showPrice={false}
+                                      />
                                     )}
                                   </div>
                                 </div>
