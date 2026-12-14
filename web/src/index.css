@@ -5696,3 +5696,46 @@ button, a.nav-link, a.btn-primary, a.btn-secondary, .mobile-col > div[style*="cu
     /* transform: scale(1.05); removed for vertical layout */
   }
 }
+
+/* ── Holdings Tab Mobile Single-Scroll Layout ── */
+@media (max-width: 768px) {
+  .portfolio-filter-pills {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+
+  .portfolio-holdings-scroll-wrap {
+    overflow-x: visible !important;
+    padding-right: 0 !important;
+    padding-bottom: 16px !important;
+  }
+
+  .portfolio-holdings-inner {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .portfolio-holding-row-grid {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 10px 12px !important;
+    padding: 14px !important;
+  }
+
+  .holding-status-text {
+    white-space: normal !important;
+    line-height: 1.25 !important;
+  }
+
+  .holding-col-value {
+    align-items: flex-end !important;
+    text-align: right !important;
+  }
+
+  .holding-col-actions {
+    grid-column: 1 / -1 !important;
+    justify-content: flex-end !important;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+}

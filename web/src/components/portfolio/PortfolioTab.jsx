@@ -213,29 +213,32 @@ function HoldingRow({ holding, onDelete, onEdit, hasBeenPurified, driftTrackingE
         overflow: 'hidden',
       }}
     >
-      <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: 'minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 0.8fr) auto', 
-        alignItems: 'center', 
-        gap: '12px', 
-        padding: '12px 16px' 
-      }}>
-        
+      <div
+        className="portfolio-holding-row-grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 0.8fr) auto',
+          alignItems: 'center',
+          gap: '12px',
+          padding: '12px 16px'
+        }}
+      >
+
         {/* Col 1: Asset (Logo + Symbol) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+        <div className="holding-col-asset" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <CompanyLogo symbol={holding.symbol} logoUrl={holding.logo_url} size={34} radius={8} />
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <span style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.8rem', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {holding.symbol}
             </span>
-            <span style={{ fontSize: '0.6rem', color: badge.color, fontWeight: 700, whiteSpace: 'nowrap' }}>
+            <span className="holding-status-text" style={{ fontSize: '0.6rem', color: badge.color, fontWeight: 700, whiteSpace: 'nowrap' }}>
               {badge.text}
             </span>
           </div>
         </div>
 
         {/* Col 2: Value / Shares */}
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <div className="holding-col-value" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <span style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {fmtK(holding.total_value)}
           </span>
@@ -245,13 +248,13 @@ function HoldingRow({ holding, onDelete, onEdit, hasBeenPurified, driftTrackingE
         </div>
 
         {/* Col 3: Dividends / Purify */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
+        <div className="holding-col-divs" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
           {hasDivs ? (
             <span style={{ background: 'var(--primary-50)', color: 'var(--primary)', padding: '2px 7px', borderRadius: '5px', fontSize: '0.6rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
               ₦{Number(holding.total_dividends).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
             </span>
           ) : <span style={{ color: 'var(--text-muted)', fontSize: '0.6rem', fontWeight: 600 }}>-</span>}
-          
+
           {hasPurify && (
             <span style={{ background: 'rgba(239,68,68,0.08)', color: 'var(--non-compliant)', padding: '2px 7px', borderRadius: '5px', fontSize: '0.6rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
               ₦{Number(holding.purification_due).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
@@ -260,7 +263,7 @@ function HoldingRow({ holding, onDelete, onEdit, hasBeenPurified, driftTrackingE
         </div>
 
         {/* Col 4: Return */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', minWidth: 0 }}>
+        <div className="holding-col-return" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', minWidth: 0 }}>
           {(holding.return_percentage !== null && holding.return_percentage !== undefined && holding.return_percentage !== 0) ? (
             <span style={{ fontWeight: 800, fontSize: '0.65rem', color: isUp ? 'var(--halal)' : 'var(--non-compliant)', display: 'inline-flex', alignItems: 'center', gap: '2px', background: isUp ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)', padding: '4px 8px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
               {isUp ? <ArrowUpRight size={10} strokeWidth={3}/> : <ArrowDownRight size={10} strokeWidth={3}/>}
@@ -270,7 +273,7 @@ function HoldingRow({ holding, onDelete, onEdit, hasBeenPurified, driftTrackingE
         </div>
 
         {/* Col 5: Actions */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>
+        <div className="holding-col-actions" style={{ display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>
           {actionBtns}
         </div>
       </div>
@@ -514,7 +517,7 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
           <div className="stagger-2" style={{ borderTop: '1px solid rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', background: 'rgba(255,255,255,0.3)', padding: '12px 20px', position: 'relative', zIndex: 1 }}>
             
             {/* Filters (Segmented Control style) */}
-            <div className="hide-scrollbar" style={{ display:'flex', background:'var(--body-bg)', borderRadius:'14px', padding:'6px', gap:'8px', border: '1px solid rgba(0,0,0,0.03)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)', overflowX: 'auto', maxWidth: '100%' }}>
+            <div className="hide-scrollbar portfolio-filter-pills" style={{ display:'flex', background:'var(--body-bg)', borderRadius:'14px', padding:'6px', gap:'8px', border: '1px solid rgba(0,0,0,0.03)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)', overflowX: 'auto', maxWidth: '100%' }}>
             {[
               { id:'all', label: 'All', icon: Layers, activeColor: 'var(--primary)' },
               { id:'halal', label: 'Shariah Compliant', icon: ShieldCheck, activeColor: '#16a34a' },
@@ -586,16 +589,16 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
             )}
           </div>
         ) : (
-          <div 
-            className="" 
-            style={{ 
+          <div
+            className="portfolio-holdings-scroll-wrap"
+            style={{
               paddingRight: '12px',
               paddingBottom: '60px',
               overflowX: 'auto',
               WebkitOverflowScrolling: 'touch'
             }}
           >
-            <div style={{ minWidth: '650px' }}>
+            <div className="portfolio-holdings-inner" style={{ minWidth: '650px' }}>
               
 
             
