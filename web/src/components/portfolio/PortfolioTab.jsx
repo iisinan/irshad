@@ -311,6 +311,51 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
   const { user } = useAuth();
   const [editingHolding, setEditingHolding] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const filterRailRef = useRef(null);
+  const filterBtnRefs = useRef({});
+  const hasMountedFilterRef = useRef(false);
+
+  useEffect(() => {
+    const scroller = filterRailRef.current;
+    if (!scroller) return;
+    if (typeof CSS !== 'undefined' && CSS.supports('animation-timeline', 'scroll()')) return;
+    const first = scroller.firstElementChild;
+    const last = scroller.lastElementChild;
+    if (!first || !last || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, intersectionRatio } of entries) {
+          if (target === first) scroller.classList.toggle('more-start', intersectionRatio < 1);
+          if (target === last) scroller.classList.toggle('more-end', intersectionRatio < 1);
+        }
+      },
+      { root: scroller, threshold: 1, rootMargin: '1px' }
+    );
+    observer.observe(first);
+    observer.observe(last);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!hasMountedFilterRef.current) {
+      hasMountedFilterRef.current = true;
+      return;
+    }
+    const scroller = filterRailRef.current;
+    const btn = filterBtnRefs.current[activeFilter];
+    if (!scroller || !btn) return;
+    const fadePad = 28;
+    const btnLeft = btn.offsetLeft;
+    const btnRight = btnLeft + btn.offsetWidth;
+    const viewLeft = scroller.scrollLeft;
+    const viewRight = viewLeft + scroller.clientWidth;
+    if (btnLeft - fadePad < viewLeft) {
+      scroller.scrollTo({ left: Math.max(0, btnLeft - fadePad), behavior: 'smooth' });
+    } else if (btnRight + fadePad > viewRight) {
+      scroller.scrollTo({ left: btnRight - scroller.clientWidth + fadePad, behavior: 'smooth' });
+    }
+  }, [activeFilter]);
 
   const summary         = data?.summary || {};
   const holdings        = data?.holdings || [];
@@ -354,7 +399,7 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
   const displayHoldings = [...holdings].filter(filterFn).sort((a,b) => (b.total_value||0) - (a.total_value||0));
 
   return (
-    <div className="animate-fade-in" style={{ display:'flex', flexDirection:'column', gap:'32px' }}>
+    <div className="animate-fade-in portfolio-tab-root" style={{ display:'flex', flexDirection:'column', gap:'32px' }}>
 
       {editingHolding && (
         <EditHoldingModal
@@ -365,13 +410,13 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
       )}
 
       {/* ─── STICKY HEADER ─── */}
-      <div style={{ position: 'sticky', top: '0px', zIndex: 30, display: 'flex', flexDirection: 'column', paddingTop: '16px' }}>
+      <div className="portfolio-sticky-header" style={{ position: 'sticky', top: '0px', zIndex: 30, display: 'flex', flexDirection: 'column', paddingTop: '16px' }}>
         
         {/* Solid background to cover scrolled items */}
-        <div style={{ position: 'absolute', inset: '0 0 -30px 0', background: 'var(--body-bg)', zIndex: -1 }} />
+        <div className="portfolio-sticky-backdrop" style={{ position: 'absolute', inset: '0 0 -30px 0', background: 'var(--body-bg)', zIndex: -1 }} />
 
         {/* ─── DASHBOARD HERO & FILTERS COMBINED ─── */}
-        <div className="stagger-1 hover-card" style={{ 
+        <div className="stagger-1 hover-card portfolio-hero-card" style={{ 
           background: 'linear-gradient(135deg, var(--bg) 0%, var(--bg-section) 100%)',
           backgroundImage: 'radial-gradient(circle at top right, rgba(69, 165, 138, 0.03) 0%, transparent 60%), linear-gradient(135deg, var(--bg) 0%, var(--bg-section) 100%), linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px)',
           backgroundSize: '100% 100%, 100% 100%, 30px 30px, 30px 30px',
@@ -389,7 +434,7 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
           <div style={{ position: 'absolute', bottom: '-40%', left: '5%', width: '300px', height: '300px', background: 'radial-gradient(circle, rgba(69, 165, 138, 0.03) 0%, transparent 70%)', zIndex: 0, pointerEvents: 'none' }} />
           
           {/* Top Section: Balance & Stats */}
-          <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative', zIndex: 1 }}>
+          <div className="portfolio-hero-top" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative', zIndex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '16px', flexWrap: 'wrap' }}>
               <div style={{ 
                 fontSize: 'clamp(2rem, 6vw, 2.8rem)', 
@@ -507,42 +552,55 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
           </div>
         
           {/* Bottom Section: Action Bar & Filters */}
-          <div className="stagger-2" style={{ borderTop: '1px solid rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', background: 'rgba(255,255,255,0.3)', padding: '12px 20px', position: 'relative', zIndex: 1 }}>
-            
+          <div className="stagger-2 portfolio-action-bar">
             {/* Filters (Segmented Control style) */}
-            <div className="hide-scrollbar portfolio-filter-pills">
-            {[
-              { id:'all', label: 'All', icon: Layers, activeColor: 'var(--primary)' },
-              { id:'halal', label: 'Shariah Compliant', icon: ShieldCheck, activeColor: '#16a34a' },
-              { id:'purify', label: 'Shariah Compliant (Purify)', icon: Droplet, activeColor: '#eab308' },
-              { id:'doubtful', label: 'Doubtful', icon: HelpCircle, activeColor: '#d97706' },
-              { id:'nonhalal', label: 'Shariah Non-Compliant', icon: AlertTriangle, activeColor: '#dc2626' }
-            ].map(f => (
-              <button key={f.id} onClick={() => setActiveFilter(f.id)} style={{
-                display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0,
-                padding:'10px 18px', borderRadius:'10px', fontSize: '0.78rem', fontWeight:800, cursor:'pointer', border:'none', transition:'all 0.3s cubic-bezier(0.16,1,0.3,1)',
-                background: activeFilter === f.id ? 'var(--bg)' : 'transparent',
-                color:      activeFilter === f.id ? f.activeColor : 'var(--text-muted)',
-                boxShadow:  activeFilter === f.id ? '0 4px 12px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.05)' : 'none',
-              }}>
-                <f.icon size={16} color={activeFilter === f.id ? f.activeColor : 'var(--text-muted)'} />
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Actions */}
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button
-              onClick={() => setShowAddModal('manual')}
-              style={{ display:'flex', alignItems:'center', gap:'8px', padding:'12px 24px', borderRadius:'14px', background:'linear-gradient(135deg, var(--primary) 0%, #297D66 100%)', color:'#FFFFFF', border:'none', fontWeight:800, fontSize: '0.8rem', cursor:'pointer', boxShadow:'0 8px 24px rgba(69, 165, 138, 0.25)', transition:'all 0.2s' }}
-              onMouseEnter={e => { e.currentTarget.style.transform='translateY(-2px)'; e.currentTarget.style.boxShadow='0 12px 32px rgba(69, 165, 138, 0.35)'; }}
-              onMouseLeave={e => { e.currentTarget.style.transform='none'; e.currentTarget.style.boxShadow='0 8px 24px rgba(69, 165, 138, 0.25)'; }}
+            <div
+              ref={filterRailRef}
+              role="group"
+              aria-label="Filter holdings by Shariah compliance"
+              className="hide-scrollbar portfolio-filter-pills"
             >
-              <Plus size={18}/> Add Holding
-            </button>
+              {[
+                { id: 'all', label: 'All', mobileLabel: 'All', icon: Layers, activeColor: 'var(--primary)' },
+                { id: 'halal', label: 'Shariah Compliant', mobileLabel: 'Compliant', icon: ShieldCheck, activeColor: '#16a34a' },
+                { id: 'purify', label: 'Shariah Compliant (Purify)', mobileLabel: 'Purify', icon: Droplet, activeColor: '#eab308' },
+                { id: 'doubtful', label: 'Doubtful', mobileLabel: 'Doubtful', icon: HelpCircle, activeColor: '#d97706' },
+                { id: 'nonhalal', label: 'Shariah Non-Compliant', mobileLabel: 'Non-Compliant', icon: AlertTriangle, activeColor: '#dc2626' }
+              ].map(f => {
+                const isActive = activeFilter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    ref={el => { filterBtnRefs.current[f.id] = el; }}
+                    type="button"
+                    aria-pressed={isActive}
+                    aria-label={f.label}
+                    onClick={() => setActiveFilter(f.id)}
+                    className={`portfolio-filter-pill${isActive ? ' is-active' : ''}`}
+                    style={{ '--pill-accent': f.activeColor }}
+                  >
+                    <f.icon size={16} className="portfolio-filter-pill-icon" />
+                    <span className="filter-label-desktop">{f.label}</span>
+                    <span className="filter-label-mobile" aria-hidden="true">{f.mobileLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Actions */}
+            <div className="portfolio-action-cta">
+              <button
+                type="button"
+                aria-label="Add Holding"
+                onClick={() => setShowAddModal('manual')}
+                className="portfolio-add-holding-btn"
+              >
+                <Plus size={18} className="portfolio-add-holding-icon" />
+                <span className="add-label-desktop">Add Holding</span>
+                <span className="add-label-mobile" aria-hidden="true">Add</span>
+              </button>
+            </div>
           </div>
-        </div>
         
           {/* Header */}
         {displayHoldings.length > 0 && (
