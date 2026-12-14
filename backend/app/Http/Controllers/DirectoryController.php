@@ -19,6 +19,7 @@ class DirectoryController extends Controller
 
         $banking = $this->getBankingData();
         $takaful = $this->getTakafulData();
+        $platforms = $this->getOtherPlatformsData();
 
         // Load mutual funds from companies table
         $funds = Cache::remember('directory.mutual_funds', 3600, function () {
@@ -55,6 +56,15 @@ class DirectoryController extends Controller
                 $products = strtolower(implode(' ', $t['key_products'] ?? []));
                 return str_contains($name, $search) || str_contains($tagline, $search) || str_contains($desc, $search) || str_contains($hq, $search) || str_contains($products, $search);
             }));
+
+            $platforms = array_values(array_filter($platforms, function ($p) use ($search) {
+                $name = strtolower($p['name'] ?? '');
+                $offerings = strtolower($p['offerings'] ?? '');
+                $tagline = strtolower($p['tagline'] ?? '');
+                $desc = strtolower($p['description'] ?? '');
+                $products = strtolower(implode(' ', $p['key_products'] ?? []));
+                return str_contains($name, $search) || str_contains($offerings, $search) || str_contains($tagline, $search) || str_contains($desc, $search) || str_contains($products, $search);
+            }));
         }
 
         $response = [
@@ -62,11 +72,13 @@ class DirectoryController extends Controller
                 'funds' => count($funds),
                 'banking' => count($banking),
                 'takaful' => count($takaful),
-                'total' => count($funds) + count($banking) + count($takaful),
+                'platforms' => count($platforms),
+                'total' => count($funds) + count($banking) + count($takaful) + count($platforms),
             ],
             'funds' => ($group === 'all' || $group === 'funds') ? $funds : [],
             'banking' => ($group === 'all' || $group === 'banking') ? $banking : [],
             'takaful' => ($group === 'all' || $group === 'takaful') ? $takaful : [],
+            'platforms' => ($group === 'all' || $group === 'platforms') ? $platforms : [],
         ];
 
         return response()->json([
@@ -324,6 +336,70 @@ class DirectoryController extends Controller
                     'Participant Surplus Distribution'
                 ]
             ]
+        ];
+    }
+
+    /**
+     * Other Shariah-compliant savings, investment, and financing platforms.
+     */
+    protected function getOtherPlatformsData(): array
+    {
+        return [
+            [
+                'id' => 'cowrywise',
+                'name' => 'Cowrywise',
+                'short_name' => 'Cowrywise',
+                'category' => 'Other Platforms',
+                'sub_type' => 'Digital Wealth & Savings',
+                'offerings' => 'Halal savings, Halal mutual funds',
+                'regulator' => 'SEC Nigeria',
+                'license_type' => 'Fund / Portfolio Manager',
+                'launched' => '2017',
+                'website' => 'https://my.cowrywise.com',
+                'tagline' => 'Halal Savings & Mutual Fund Investing',
+                'description' => 'Automated digital wealth platform offering dedicated Halal savings plans and SEC-registered Shariah-compliant mutual funds.',
+                'key_products' => [
+                    'Halal savings',
+                    'Halal mutual funds',
+                ],
+            ],
+            [
+                'id' => 'altinvest',
+                'name' => 'Altinvest (by Alternative Bank)',
+                'short_name' => 'Altinvest',
+                'category' => 'Other Platforms',
+                'sub_type' => 'Ethical Digital Investments',
+                'offerings' => 'Gold, Sukuk',
+                'regulator' => 'Central Bank of Nigeria (CBN) / Non-Interest Banking',
+                'license_type' => 'Non-Interest Investment App',
+                'launched' => '2021',
+                'website' => 'https://apps.apple.com/us/app/altinvest/id1526012590',
+                'ios_url' => 'https://apps.apple.com/us/app/altinvest/id1526012590',
+                'android_url' => 'https://play.google.com/store/apps/details?id=ng.sterling.AltInvest',
+                'tagline' => 'Ethical Gold & Sukuk Investments',
+                'description' => 'Non-interest investment app by The Alternative Bank giving investors access to Shariah-compliant Gold and Sukuk offerings.',
+                'key_products' => [
+                    'Gold',
+                    'Sukuk',
+                ],
+            ],
+            [
+                'id' => 'halvest',
+                'name' => 'Halvest',
+                'short_name' => 'Halvest',
+                'category' => 'Other Platforms',
+                'sub_type' => 'Asset-Backed Financing',
+                'offerings' => 'Short-term asset-backed financing',
+                'regulator' => 'Nigeria Ethical Finance',
+                'license_type' => 'Ethical Asset-Backed Platform',
+                'launched' => '2022',
+                'website' => 'https://halvestco.com',
+                'tagline' => 'Short-Term Asset-Backed Ethical Financing',
+                'description' => 'Ethical investment and financing platform focused on short-term, real-asset-backed Halal financing opportunities.',
+                'key_products' => [
+                    'Short-term asset-backed financing',
+                ],
+            ],
         ];
     }
 }

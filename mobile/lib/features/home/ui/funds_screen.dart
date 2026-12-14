@@ -16,12 +16,13 @@ class _FundsScreenState extends State<FundsScreen> {
   final StockRepository _stockRepo = StockRepository();
 
   String _searchQuery = '';
-  String _activeGrouping = 'all'; // 'all', 'funds', 'banking', 'takaful'
+  String _activeGrouping = 'funds'; // 'funds', 'banking', 'takaful', 'platforms'
   String _activeType = 'All';
 
   List<Map<String, dynamic>> _funds = [];
   List<Map<String, dynamic>> _banking = [];
   List<Map<String, dynamic>> _takaful = [];
+  List<Map<String, dynamic>> _platforms = [];
   bool _isLoading = true;
 
   static const List<String> _allTypes = [
@@ -273,11 +274,59 @@ class _FundsScreenState extends State<FundsScreen> {
     }
   ];
 
+  static final List<Map<String, dynamic>> _staticPlatforms = [
+    {
+      'id': 'cowrywise',
+      'name': 'Cowrywise',
+      'short_name': 'Cowrywise',
+      'category': 'Other Platforms',
+      'sub_type': 'Digital Wealth & Savings',
+      'offerings': 'Halal savings, Halal mutual funds',
+      'regulator': 'SEC Nigeria',
+      'launched': '2017',
+      'website': 'https://my.cowrywise.com',
+      'tagline': 'Halal Savings & Mutual Fund Investing',
+      'description': 'Automated digital wealth platform offering dedicated Halal savings plans and SEC-registered Shariah-compliant mutual funds.',
+      'key_products': ['Halal savings', 'Halal mutual funds'],
+    },
+    {
+      'id': 'altinvest',
+      'name': 'Altinvest (by Alternative Bank)',
+      'short_name': 'Altinvest',
+      'category': 'Other Platforms',
+      'sub_type': 'Ethical Digital Investments',
+      'offerings': 'Gold, Sukuk',
+      'regulator': 'Central Bank of Nigeria (CBN)',
+      'launched': '2021',
+      'website': 'https://apps.apple.com/us/app/altinvest/id1526012590',
+      'ios_url': 'https://apps.apple.com/us/app/altinvest/id1526012590',
+      'android_url': 'https://play.google.com/store/apps/details?id=ng.sterling.AltInvest',
+      'tagline': 'Ethical Gold & Sukuk Investments',
+      'description': 'Non-interest investment app by The Alternative Bank giving investors access to Shariah-compliant Gold and Sukuk offerings.',
+      'key_products': ['Gold', 'Sukuk'],
+    },
+    {
+      'id': 'halvest',
+      'name': 'Halvest',
+      'short_name': 'Halvest',
+      'category': 'Other Platforms',
+      'sub_type': 'Asset-Backed Financing',
+      'offerings': 'Short-term asset-backed financing',
+      'regulator': 'Nigeria Ethical Finance',
+      'launched': '2022',
+      'website': 'https://halvestco.com',
+      'tagline': 'Short-Term Asset-Backed Ethical Financing',
+      'description': 'Ethical investment and financing platform focused on short-term, real-asset-backed Halal financing opportunities.',
+      'key_products': ['Short-term asset-backed financing'],
+    },
+  ];
+
   @override
   void initState() {
     super.initState();
     _banking = List.from(_staticBanking);
     _takaful = List.from(_staticTakaful);
+    _platforms = List.from(_staticPlatforms);
     _fetchDirectory();
   }
 
@@ -295,6 +344,9 @@ class _FundsScreenState extends State<FundsScreen> {
           }
           if (data['takaful'] != null && (data['takaful'] as List).isNotEmpty) {
             _takaful = (data['takaful'] as List).map((s) => s as Map<String, dynamic>).toList();
+          }
+          if (data['platforms'] != null && (data['platforms'] as List).isNotEmpty) {
+            _platforms = (data['platforms'] as List).map((s) => s as Map<String, dynamic>).toList();
           }
           _isLoading = false;
         });
@@ -416,7 +468,16 @@ class _FundsScreenState extends State<FundsScreen> {
       return name.contains(q) || shortName.contains(q) || tagline.contains(q) || desc.contains(q) || hq.contains(q) || prods.contains(q);
     }).toList();
 
-    final totalCount = filteredFunds.length + filteredBanking.length + filteredTakaful.length;
+    // Filter other platforms
+    final filteredPlatforms = _platforms.where((p) {
+      if (q.isEmpty) return true;
+      final name = (p['name']?.toString() ?? '').toLowerCase();
+      final offerings = (p['offerings']?.toString() ?? '').toLowerCase();
+      final tagline = (p['tagline']?.toString() ?? '').toLowerCase();
+      final desc = (p['description']?.toString() ?? '').toLowerCase();
+      final prods = ((p['key_products'] as List?)?.join(' ') ?? '').toLowerCase();
+      return name.contains(q) || offerings.contains(q) || tagline.contains(q) || desc.contains(q) || prods.contains(q);
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,13 +523,6 @@ class _FundsScreenState extends State<FundsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: [
               _buildGroupingTab(
-                id: 'all',
-                label: 'All',
-                count: totalCount,
-                icon: Icons.layers_outlined,
-              ),
-              const SizedBox(width: 8),
-              _buildGroupingTab(
                 id: 'funds',
                 label: 'Ethical Funds',
                 count: filteredFunds.length,
@@ -488,12 +542,19 @@ class _FundsScreenState extends State<FundsScreen> {
                 count: filteredTakaful.length,
                 icon: Icons.shield_outlined,
               ),
+              const SizedBox(width: 8),
+              _buildGroupingTab(
+                id: 'platforms',
+                label: 'Other Platforms',
+                count: filteredPlatforms.length,
+                icon: Icons.apps_rounded,
+              ),
             ],
           ),
         ),
 
-        // ─── Secondary Sub-Filter Pills (Active for Ethical Funds / All) ───
-        if (_activeGrouping == 'funds' || _activeGrouping == 'all') ...[
+        // ─── Secondary Sub-Filter Pills (Active for Ethical Funds) ───
+        if (_activeGrouping == 'funds') ...[
           const SizedBox(height: 10),
           SizedBox(
             height: 32,
@@ -547,6 +608,7 @@ class _FundsScreenState extends State<FundsScreen> {
                   filteredFunds: filteredFunds,
                   filteredBanking: filteredBanking,
                   filteredTakaful: filteredTakaful,
+                  filteredPlatforms: filteredPlatforms,
                 ),
         ),
       ],
@@ -616,7 +678,20 @@ class _FundsScreenState extends State<FundsScreen> {
     required List<Map<String, dynamic>> filteredFunds,
     required List<Map<String, dynamic>> filteredBanking,
     required List<Map<String, dynamic>> filteredTakaful,
+    required List<Map<String, dynamic>> filteredPlatforms,
   }) {
+    if (_activeGrouping == 'platforms') {
+      if (filteredPlatforms.isEmpty) return _buildEmptyState('No platforms found');
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+        itemCount: filteredPlatforms.length,
+        itemBuilder: (context, i) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _PlatformCard(platform: filteredPlatforms[i]),
+        ),
+      );
+    }
+
     if (_activeGrouping == 'banking') {
       if (filteredBanking.isEmpty) return _buildEmptyState('No banking institutions found');
       return ListView.builder(
@@ -1810,6 +1885,153 @@ class _FundCardState extends State<_FundCard> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlatformCard extends StatelessWidget {
+  final Map<String, dynamic> platform;
+  const _PlatformCard({required this.platform});
+
+  Future<void> _launch(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (platform['name'] ?? '').toString();
+    final subType = (platform['sub_type'] ?? 'Platform').toString();
+    final offerings = (platform['offerings'] ?? '').toString();
+    final desc = (platform['description'] ?? '').toString();
+    final website = platform['website']?.toString();
+    final iosUrl = platform['ios_url']?.toString();
+    final androidUrl = platform['android_url']?.toString();
+    final products = (platform['key_products'] as List?)?.map((e) => e.toString()).toList() ?? [];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.bgAlt,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: context.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.apps_rounded, color: context.primary, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: context.textDark),
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: context.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        subType,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.primary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (offerings.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Offerings: $offerings',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.textDark),
+            ),
+          ],
+          if (desc.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              desc,
+              style: TextStyle(fontSize: 12.5, color: context.textMuted, height: 1.45),
+            ),
+          ],
+          if (products.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: products
+                  .map((p) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: context.bgSection,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: context.divider),
+                        ),
+                        child: Text(
+                          p,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.textDark),
+                        ),
+                      ))
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (iosUrl != null && iosUrl.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => _launch(iosUrl),
+                  icon: Icon(Icons.apple_rounded, size: 16, color: context.primary),
+                  label: Text('App Store', style: TextStyle(color: context.primary, fontWeight: FontWeight.w700, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: context.primary.withValues(alpha: 0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              if (androidUrl != null && androidUrl.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => _launch(androidUrl),
+                  icon: Icon(Icons.shop_rounded, size: 15, color: context.primary),
+                  label: Text('Google Play', style: TextStyle(color: context.primary, fontWeight: FontWeight.w700, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: context.primary.withValues(alpha: 0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              if (iosUrl == null && androidUrl == null && website != null && website.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => _launch(website),
+                  icon: Icon(Icons.open_in_new_rounded, size: 14, color: context.primary),
+                  label: Text('Official Website', style: TextStyle(color: context.primary, fontWeight: FontWeight.w700, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: context.primary.withValues(alpha: 0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+            ],
           ),
         ],
       ),

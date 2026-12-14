@@ -245,6 +245,56 @@ const STATIC_TAKAFUL = [
   }
 ];
 
+const STATIC_PLATFORMS = [
+  {
+    id: 'cowrywise',
+    name: 'Cowrywise',
+    short_name: 'Cowrywise',
+    category: 'Other Platforms',
+    sub_type: 'Digital Wealth & Savings',
+    offerings: 'Halal savings, Halal mutual funds',
+    regulator: 'SEC Nigeria',
+    license_type: 'Fund / Portfolio Manager',
+    launched: '2017',
+    website: 'https://my.cowrywise.com',
+    tagline: 'Halal Savings & Mutual Fund Investing',
+    description: 'Automated digital wealth platform offering dedicated Halal savings plans and SEC-registered Shariah-compliant mutual funds.',
+    key_products: ['Halal savings', 'Halal mutual funds'],
+  },
+  {
+    id: 'altinvest',
+    name: 'Altinvest (by Alternative Bank)',
+    short_name: 'Altinvest',
+    category: 'Other Platforms',
+    sub_type: 'Ethical Digital Investments',
+    offerings: 'Gold, Sukuk',
+    regulator: 'Central Bank of Nigeria (CBN)',
+    license_type: 'Non-Interest Investment App',
+    launched: '2021',
+    website: 'https://apps.apple.com/us/app/altinvest/id1526012590',
+    ios_url: 'https://apps.apple.com/us/app/altinvest/id1526012590',
+    android_url: 'https://play.google.com/store/apps/details?id=ng.sterling.AltInvest',
+    tagline: 'Ethical Gold & Sukuk Investments',
+    description: 'Non-interest investment app by The Alternative Bank giving investors access to Shariah-compliant Gold and Sukuk offerings.',
+    key_products: ['Gold', 'Sukuk'],
+  },
+  {
+    id: 'halvest',
+    name: 'Halvest',
+    short_name: 'Halvest',
+    category: 'Other Platforms',
+    sub_type: 'Asset-Backed Financing',
+    offerings: 'Short-term asset-backed financing',
+    regulator: 'Nigeria Ethical Finance',
+    license_type: 'Ethical Asset-Backed Platform',
+    launched: '2022',
+    website: 'https://halvestco.com',
+    tagline: 'Short-Term Asset-Backed Ethical Financing',
+    description: 'Ethical investment and financing platform focused on short-term, real-asset-backed Halal financing opportunities.',
+    key_products: ['Short-term asset-backed financing'],
+  },
+];
+
 const FUND_TYPE_CONFIG = {
   'Fixed Income': { bg: 'var(--primary-50)', color: 'var(--primary)', border: 'var(--primary-100)', label: 'Fixed Income' },
   Balanced: { bg: 'var(--halal-bg)', color: 'var(--halal)', border: 'var(--halal-border)', label: 'Balanced' },
@@ -281,6 +331,18 @@ function getEntryMeta(entry) {
       typePill: 'Banking',
       launched: entry.raw?.launched || '—',
       licensePill: entry.raw?.deposit_insurance || 'NDIC Insured',
+    };
+  }
+  if (entry.kind === 'platform') {
+    return {
+      title: entry.raw?.name,
+      badgeLabel: 'Other Platform',
+      badgeStyle: { bg: 'var(--primary-50)', color: 'var(--primary)', border: 'var(--primary-100)' },
+      statusLabel: 'Halal',
+      provider: entry.raw?.offerings || entry.raw?.regulator || '—',
+      typePill: entry.raw?.sub_type || 'Platform',
+      launched: entry.raw?.launched || '—',
+      licensePill: entry.raw?.regulator || 'Shariah Compliant',
     };
   }
   return {
@@ -598,7 +660,57 @@ function DirectoryRightDrawer({ entry, onClose }) {
                 </DrawerSection>
               )}
 
-              {raw.website && (
+              {(raw.ios_url || raw.android_url) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px' }}>
+                  {raw.ios_url && (
+                    <a
+                      href={raw.ios_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        width: '100%',
+                        padding: '11px 16px',
+                        borderRadius: '10px',
+                        background: 'var(--primary)',
+                        color: '#fff',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Download on App Store <ExternalLink size={14} />
+                    </a>
+                  )}
+                  {raw.android_url && (
+                    <a
+                      href={raw.android_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        width: '100%',
+                        padding: '11px 16px',
+                        borderRadius: '10px',
+                        background: 'var(--bg-alt)',
+                        color: 'var(--text-dark)',
+                        border: '1px solid var(--border-strong)',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Get it on Google Play <ExternalLink size={14} />
+                    </a>
+                  )}
+                </div>
+              ) : raw.website ? (
                 <div style={{ paddingTop: '6px' }}>
                   <a
                     href={raw.website}
@@ -622,7 +734,7 @@ function DirectoryRightDrawer({ entry, onClose }) {
                     Visit Official Website <ExternalLink size={14} />
                   </a>
                 </div>
-              )}
+              ) : null}
             </>
           )}
 
@@ -676,7 +788,57 @@ function DirectoryRightDrawer({ entry, onClose }) {
                 </DrawerSection>
               )}
 
-              {raw.website && (
+              {(raw.ios_url || raw.android_url) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px' }}>
+                  {raw.ios_url && (
+                    <a
+                      href={raw.ios_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        width: '100%',
+                        padding: '11px 16px',
+                        borderRadius: '10px',
+                        background: 'var(--primary)',
+                        color: '#fff',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Download on App Store <ExternalLink size={14} />
+                    </a>
+                  )}
+                  {raw.android_url && (
+                    <a
+                      href={raw.android_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        width: '100%',
+                        padding: '11px 16px',
+                        borderRadius: '10px',
+                        background: 'var(--bg-alt)',
+                        color: 'var(--text-dark)',
+                        border: '1px solid var(--border-strong)',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Get it on Google Play <ExternalLink size={14} />
+                    </a>
+                  )}
+                </div>
+              ) : raw.website ? (
                 <div style={{ paddingTop: '6px' }}>
                   <a
                     href={raw.website}
@@ -700,7 +862,7 @@ function DirectoryRightDrawer({ entry, onClose }) {
                     Visit Official Website <ExternalLink size={14} />
                   </a>
                 </div>
-              )}
+              ) : null}
             </>
           )}
         </div>
@@ -712,12 +874,13 @@ function DirectoryRightDrawer({ entry, onClose }) {
 
 export default function HalalFundsTab() {
   const [search, setSearch] = useState('');
-  const [activeGrouping, setActiveGrouping] = useState('all'); // 'all' | 'funds' | 'banking' | 'takaful'
+  const [activeGrouping, setActiveGrouping] = useState('funds'); // 'funds' | 'banking' | 'takaful' | 'platforms'
   const [activeFundType, setActiveFundType] = useState('All Types');
 
   const [funds, setFunds] = useState([]);
   const [banking, setBanking] = useState(STATIC_BANKING);
   const [takaful, setTakaful] = useState(STATIC_TAKAFUL);
+  const [platforms, setPlatforms] = useState(STATIC_PLATFORMS);
   const [loading, setLoading] = useState(true);
   const [selectedEntry, setSelectedEntry] = useState(null);
 
@@ -728,6 +891,7 @@ export default function HalalFundsTab() {
           if (Array.isArray(res.funds) && res.funds.length > 0) setFunds(res.funds);
           if (Array.isArray(res.banking) && res.banking.length > 0) setBanking(res.banking);
           if (Array.isArray(res.takaful) && res.takaful.length > 0) setTakaful(res.takaful);
+          if (Array.isArray(res.platforms) && res.platforms.length > 0) setPlatforms(res.platforms);
           setLoading(false);
           return;
         }
@@ -793,27 +957,42 @@ export default function HalalFundsTab() {
     });
   }, [takaful, search]);
 
+  const filteredPlatforms = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return platforms.filter((p) => {
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.offerings || '').toLowerCase().includes(q) ||
+        (p.tagline || '').toLowerCase().includes(q) ||
+        (p.description || '').toLowerCase().includes(q) ||
+        (p.key_products || []).join(' ').toLowerCase().includes(q)
+      );
+    });
+  }, [platforms, search]);
+
   const tableRows = useMemo(() => {
     const rows = [];
-    if (activeGrouping === 'all' || activeGrouping === 'funds') {
+    if (activeGrouping === 'funds') {
       filteredFunds.forEach((f) => rows.push({ key: `fund-${f.id || f.symbol}`, kind: 'fund', raw: f }));
     }
-    if (activeGrouping === 'all' || activeGrouping === 'banking') {
+    if (activeGrouping === 'banking') {
       filteredBanking.forEach((b) => rows.push({ key: `bank-${b.id}`, kind: 'banking', raw: b }));
     }
-    if (activeGrouping === 'all' || activeGrouping === 'takaful') {
+    if (activeGrouping === 'takaful') {
       filteredTakaful.forEach((t) => rows.push({ key: `takaful-${t.id}`, kind: 'takaful', raw: t }));
     }
+    if (activeGrouping === 'platforms') {
+      filteredPlatforms.forEach((p) => rows.push({ key: `platform-${p.id}`, kind: 'platform', raw: p }));
+    }
     return rows;
-  }, [activeGrouping, filteredFunds, filteredBanking, filteredTakaful]);
-
-  const totalCount = funds.length + banking.length + takaful.length;
+  }, [activeGrouping, filteredFunds, filteredBanking, filteredTakaful, filteredPlatforms]);
 
   const GROUPINGS = [
-    { id: 'all', label: 'All', count: totalCount },
     { id: 'funds', label: 'Ethical Funds', count: funds.length },
     { id: 'banking', label: 'Banking', count: banking.length },
     { id: 'takaful', label: 'Takaful', count: takaful.length },
+    { id: 'platforms', label: 'Other Platforms', count: platforms.length },
   ];
 
   return (
@@ -876,7 +1055,7 @@ export default function HalalFundsTab() {
         </div>
 
         {/* Sub-type filter pills when funds are visible */}
-        {(activeGrouping === 'funds' || activeGrouping === 'all') && (
+        {activeGrouping === 'funds' && (
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', paddingBottom: '8px' }}>
             {ALL_FUND_TYPES.map((type) => {
               const isActive = activeFundType === type;
