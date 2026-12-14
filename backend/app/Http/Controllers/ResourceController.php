@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Resource;
+use App\Services\AdminEmailService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -99,18 +101,64 @@ class ResourceController extends Controller
             'duration' => 'nullable|string|max:50',
             'thumbnail' => 'nullable|url',
             'category' => 'nullable|string|max:255',
+            'send_email' => 'nullable',
+            'email_group' => 'nullable|string|in:all,all_accounts,miftah,rawdha,noor,rawdha_noor,verified,admins',
+            'email_subject' => 'nullable|string|max:255',
+            'email_body' => 'nullable|string|max:5000',
         ]);
 
         if ($uploadedUrl = $this->storeUploadedFile($request)) {
             $validated['url'] = $uploadedUrl;
         }
-        unset($validated['file']);
+        unset(
+            $validated['file'],
+            $validated['send_email'],
+            $validated['email_group'],
+            $validated['email_subject'],
+            $validated['email_body']
+        );
 
         $resource = Resource::create($validated);
 
+        $emailQueued = false;
+        if ($request->boolean('send_email') && $request->user()) {
+            $admin = $request->user();
+            $group = $request->input('email_group') ?: 'all';
+            $subject = trim((string) $request->input('email_subject')) ?: "New Video on Irshad: {$resource->title}";
+            $scholarLine = $resource->scholar ? " by {$resource->scholar}" : '';
+            $body = trim((string) $request->input('email_body'))
+                ?: "Assalamu Alaikum,\n\nA new video resource \"{$resource->title}\"{$scholarLine} has just been published in the Irshad Resources library.\n\nWatch it now on Irshad.";
+            $frontendUrl = rtrim((string) config('app.frontend_url', 'https://iirshad.com'), '/');
+            $ctaUrl = "{$frontendUrl}/resources";
+
+            dispatch(function () use ($admin, $group, $subject, $body, $ctaUrl, $resource) {
+                try {
+                    app(AdminEmailService::class)->sendCampaign(
+                        $admin,
+                        $group,
+                        $subject,
+                        $body,
+                        'Watch Video',
+                        $ctaUrl,
+                        true
+                    );
+                } catch (\Throwable $e) {
+                    Log::error('Resource upload email broadcast failed', [
+                        'resource_id' => $resource->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            })->afterResponse();
+
+            $emailQueued = true;
+        }
+
         return response()->json([
-            'message' => 'Resource created successfully',
+            'message' => $emailQueued
+                ? 'Resource created successfully and email notification queued'
+                : 'Resource created successfully',
             'resource' => $resource,
+            'email_queued' => $emailQueued,
         ], 201);
     }
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Play, Download, BookOpen, Search, X, Plus, Edit2, Trash2, Upload, Link, CheckCircle } from 'lucide-react';
+import { Play, Download, BookOpen, Search, X, Plus, Edit2, Trash2, Upload, Link, CheckCircle, Mail } from 'lucide-react';
 import api, { createResource, updateResource, deleteResource } from '../services/api';
 import Footer from './Footer';
 import { ResourceCardMedia, ResourceViewerModal } from './ResourceMedia';
@@ -26,6 +26,10 @@ export default function ResourcesPage() {
 
   // Upload mode state
   const [uploadMode, setUploadMode] = useState('url');
+  const [sendEmail, setSendEmail] = useState(false);
+  const [emailGroup, setEmailGroup] = useState('all');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [dragOver, setDragOver] = useState(false);
@@ -69,6 +73,10 @@ export default function ResourcesPage() {
     setUploadFile(null);
     setUploadProgress(0);
     setDragOver(false);
+    setSendEmail(false);
+    setEmailGroup('all');
+    setEmailSubject('');
+    setEmailBody('');
     setShowManageModal(true);
   };
 
@@ -95,9 +103,25 @@ export default function ResourcesPage() {
         Object.entries(manageData).forEach(([k, v]) => {
           if (v !== null && v !== undefined && v !== '') fd.append(k, String(v));
         });
+        if (!manageData.id && manageData.type === 'video' && sendEmail) {
+          fd.append('send_email', '1');
+          fd.append('email_group', emailGroup);
+          if (emailSubject.trim()) fd.append('email_subject', emailSubject.trim());
+          if (emailBody.trim()) fd.append('email_body', emailBody.trim());
+        }
         payload = fd;
       } else {
-        payload = manageData;
+        payload = {
+          ...manageData,
+          ...(!manageData.id && manageData.type === 'video' && sendEmail
+            ? {
+                send_email: true,
+                email_group: emailGroup,
+                ...(emailSubject.trim() ? { email_subject: emailSubject.trim() } : {}),
+                ...(emailBody.trim() ? { email_body: emailBody.trim() } : {}),
+              }
+            : {}),
+        };
       }
 
       const config = isMultipart
@@ -479,6 +503,80 @@ export default function ResourcesPage() {
                 <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>Scholar / Author</label>
                 <input required type="text" value={manageData.scholar} onChange={e => setManageData({...manageData, scholar: e.target.value})} placeholder="e.g. Sheikh Musa Furber" style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.88rem', outline: 'none', fontFamily: 'inherit' }} />
               </div>
+
+              {/* Email Notification Toggle (New Video Uploads) */}
+              {!manageData.id && manageData.type === 'video' && (
+                <div style={{ padding: '16px 18px', borderRadius: '14px', border: `1px solid ${sendEmail ? 'var(--primary)' : 'var(--border)'}`, background: sendEmail ? 'var(--primary-50)' : 'var(--bg-section)', transition: 'all 0.2s' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: sendEmail ? 'var(--primary)' : 'var(--bg)', color: sendEmail ? '#fff' : 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: sendEmail ? 'none' : '1px solid var(--border)' }}>
+                        <Mail size={16} />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-dark)' }}>Notify Users via Email</div>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Send an email &amp; in-app announcement when this video is published</div>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={sendEmail}
+                      onChange={e => {
+                        const checked = e.target.checked;
+                        setSendEmail(checked);
+                        if (checked && !emailSubject && manageData.title) {
+                          setEmailSubject(`New Video on Irshad: ${manageData.title}`);
+                        }
+                        if (checked && !emailBody && manageData.title) {
+                          const by = manageData.scholar ? ` by ${manageData.scholar}` : '';
+                          setEmailBody(`Assalamu Alaikum,\n\nA new video resource "${manageData.title}"${by} has just been published in the Irshad Resources library.\n\nWatch it now on Irshad.`);
+                        }
+                      }}
+                      style={{ width: '18px', height: '18px', accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+                    />
+                  </label>
+
+                  {sendEmail && (
+                    <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: '6px' }}>Target Audience</label>
+                        <select
+                          value={emailGroup}
+                          onChange={e => setEmailGroup(e.target.value)}
+                          style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text-dark)', fontSize: '0.84rem', fontWeight: 600 }}
+                        >
+                          <option value="all">All Investors</option>
+                          <option value="rawdha_noor">Rawdha &amp; Noor (Paid Plans)</option>
+                          <option value="noor">Noor (Max Plan)</option>
+                          <option value="rawdha">Rawdha (Pro Plan)</option>
+                          <option value="miftah">Miftah (Free Plan)</option>
+                          <option value="verified">Email-Verified Investors</option>
+                          <option value="admins">Admins &amp; Scholars (Test)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: '6px' }}>Email Subject</label>
+                        <input
+                          type="text"
+                          value={emailSubject}
+                          onChange={e => setEmailSubject(e.target.value)}
+                          placeholder={`New Video on Irshad: ${manageData.title || 'Title'}`}
+                          style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text-dark)', fontSize: '0.84rem', outline: 'none' }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: '6px' }}>Email Message</label>
+                        <textarea
+                          rows={3}
+                          value={emailBody}
+                          onChange={e => setEmailBody(e.target.value)}
+                          placeholder="Optional custom message (leave blank for default announcement)..."
+                          style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text-dark)', fontSize: '0.84rem', outline: 'none', resize: 'vertical', fontFamily: 'inherit' }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Upload progress bar */}
               {manageLoading && uploadMode === 'file' && uploadProgress > 0 && (
