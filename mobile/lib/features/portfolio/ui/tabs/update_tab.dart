@@ -23,7 +23,7 @@ class UpdateTab extends StatefulWidget {
 }
 
 class _UpdateTabState extends State<UpdateTab> {
-  String _activeTabId = 'news';
+  String _activeTabId = 'resources';
   int _unreadInbox = 0;
   final int _unreadNews = 1; // Default to 1 to show the red dot
 
@@ -49,8 +49,8 @@ class _UpdateTabState extends State<UpdateTab> {
 
 
   final List<Map<String, dynamic>> _tabs = [
-    {'id': 'news', 'label': 'News & Insights', 'icon': Icons.newspaper_rounded},
     {'id': 'resources', 'label': 'Resources', 'icon': Icons.menu_book_rounded},
+    {'id': 'news', 'label': 'News & Insights', 'icon': Icons.newspaper_rounded},
     {'id': 'guide', 'label': 'Navigation Guide', 'icon': Icons.explore_outlined},
     {'id': 'compliance', 'label': 'Quarterly Compliance Brief', 'icon': Icons.shield_outlined},
     {'id': 'ipo', 'label': 'PO', 'icon': Icons.rocket_launch_outlined},
