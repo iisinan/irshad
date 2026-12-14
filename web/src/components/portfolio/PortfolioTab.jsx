@@ -215,23 +215,16 @@ function HoldingRow({ holding, onDelete, onEdit, hasBeenPurified, driftTrackingE
     >
       <div
         className="portfolio-holding-row-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 0.8fr) auto',
-          alignItems: 'center',
-          gap: '12px',
-          padding: '12px 16px'
-        }}
       >
 
         {/* Col 1: Asset (Logo + Symbol) */}
         <div className="holding-col-asset" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <CompanyLogo symbol={holding.symbol} logoUrl={holding.logo_url} size={34} radius={8} />
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <span style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.8rem', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '0.82rem', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {holding.symbol}
             </span>
-            <span className="holding-status-text" style={{ fontSize: '0.6rem', color: badge.color, fontWeight: 700, whiteSpace: 'nowrap' }}>
+            <span className="holding-status-text" style={{ fontSize: '0.62rem', color: badge.color, fontWeight: 700, whiteSpace: 'nowrap' }}>
               {badge.text}
             </span>
           </div>
@@ -517,7 +510,7 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
           <div className="stagger-2" style={{ borderTop: '1px solid rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', background: 'rgba(255,255,255,0.3)', padding: '12px 20px', position: 'relative', zIndex: 1 }}>
             
             {/* Filters (Segmented Control style) */}
-            <div className="hide-scrollbar portfolio-filter-pills" style={{ display:'flex', background:'var(--body-bg)', borderRadius:'14px', padding:'6px', gap:'8px', border: '1px solid rgba(0,0,0,0.03)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)', overflowX: 'auto', maxWidth: '100%' }}>
+            <div className="hide-scrollbar portfolio-filter-pills">
             {[
               { id:'all', label: 'All', icon: Layers, activeColor: 'var(--primary)' },
               { id:'halal', label: 'Shariah Compliant', icon: ShieldCheck, activeColor: '#16a34a' },
@@ -589,16 +582,8 @@ export default function PortfolioTab({ data, setShowAddModal, handleDelete, refr
             )}
           </div>
         ) : (
-          <div
-            className="portfolio-holdings-scroll-wrap"
-            style={{
-              paddingRight: '12px',
-              paddingBottom: '60px',
-              overflowX: 'auto',
-              WebkitOverflowScrolling: 'touch'
-            }}
-          >
-            <div className="portfolio-holdings-inner" style={{ minWidth: '650px' }}>
+          <div className="portfolio-holdings-scroll-wrap">
+            <div className="portfolio-holdings-inner">
               
 
             
