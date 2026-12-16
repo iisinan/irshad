@@ -110,27 +110,55 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
 
   @override
   Widget build(BuildContext context) {
-    final ipoData = {
-      'id': 'dangote-refinery',
-      'name': 'Dangote Refinery',
-      'status': 'OPEN',
-      'statusColor': context.appColors.halal,
-      'statusBg': context.appColors.halalBg,
-      'sector': 'Oil & Gas',
-      'exchange': 'NGX (Planned)',
-      'valuation': '~\$20B+',
-      'logo': 'assets/logos/DPRP.png',
-      'timeline': 'Q4 2026 - Q1 2027 (Est.)',
-      'capacity': '650,000 barrels per day',
-      'listingLocation': 'Nigerian Exchange (NGX), London (LSE)',
-      'shariahAssessment': 'As a refining business, the core activity (petroleum processing) is permissible (Halal). The H1 2026 audited statements have been analyzed: The company holds ₦5.66B in debt (0.0086% Debt Ratio) and ₦4.26B in cash (0.0065% Cash Ratio), while impure income stands safely at 0.35%. It passes all AAOIFI quantitative financial screening ratios. Status: 100% HALAL.',
-      'description': "The Dangote Petroleum Refinery and Petrochemicals FZE initial public offering is now live. The offering involves 4.1 billion ordinary shares aimed at raising ₦2.15 trillion (\$1.6 billion), representing one of the largest IPOs in African history. Minimum subscription is 10 shares (₦5,250), with subsequent multiples of 10. The offering is officially certified as Shariah-compliant.",
-      'dateStart': 'Sept 14, 2026',
-      'dateEnd': 'Oct 13, 2026',
-      'price': '₦525/share',
-      'sourceUrl': 'https://acrobat.adobe.com/id/urn:aaid:sc:EU:9676fb4f-2d53-4785-a994-5cac81b2c454?viewer%21megaVerb=group-discover',
-      'updateVideos': _dangoteVideos,
-    };
+    final ipoList = <Map<String, dynamic>>[
+      {
+        'id': 'mcnichols-po-rights-2026',
+        'name': 'McNichols Consolidated Plc',
+        'offerSubtitle': 'Public Offer & Rights Issue Details',
+        'offerBadge': 'Public Offer & Rights Issue',
+        'status': 'OPEN',
+        'statusColor': context.appColors.halal,
+        'statusBg': context.appColors.halalBg,
+        'sector': 'Consumer Goods',
+        'exchange': 'NGX (Growth Board)',
+        'logo': 'assets/logos/MCNICHOLS.png',
+        'shariahAssessment':
+            'Core business activity (manufacturing, packaging, and distribution of consumer food products including granulated/icing sugar, custard powder, and chocolate drinks) is permissible (Halal). Based on Q3 2026 financial statements (published October 29, 2026), McNichols holds ₦0 total debt (0.00% Debt Ratio), ₦477.01M cash & equivalents (7.98% Cash Ratio), and ₦48.42M interest/impermissible income on ₦4.85B total revenue (0.9975% Impermissible Income Ratio). It passes all AAOIFI quantitative screens with a 0.9975% dividend purification factor. Status: 100% HALAL.',
+        'description':
+            'McNichols Consolidated Plc has received SEC registration (14 December 2026) and opened a dual equity raise from 15 December 2026 to 25 January 2027: (1) Public Offer of 638,678,118 ordinary shares of 50 kobo each at ₦3.00 per share (SEC Reg: SR/MNCP/2026/000443A), and (2) Rights Issue of 744,528,753 ordinary shares of 50 kobo each at ₦1.50 per share on the basis of 2 new ordinary shares for every 3 existing ordinary shares held as at close of business on Wednesday, 8 July 2026 (SEC Reg: SR/MNCP/2026/000443B).',
+        'dateStart': 'Dec 15, 2026',
+        'dateEnd': 'Jan 25, 2027',
+        'price': '₦3.00 (Public Offer) • ₦1.50 (Rights Issue)',
+        'detailItems': const [
+          {'label': 'Public Offer', 'value': '638,678,118 shares @ ₦3.00 (Reg: SR/MNCP/2026/000443A)'},
+          {'label': 'Rights Issue', 'value': '744,528,753 shares @ ₦1.50 — 2 new for 3 held as at Jul 8, 2026 (Reg: SR/MNCP/2026/000443B)'},
+          {'label': 'Listing', 'value': 'Nigerian Exchange (NGX Growth Board — MCNICHOLS)'},
+        ],
+        'sourceUrl': null,
+        'updateVideos': const <Map<String, dynamic>>[],
+      },
+      {
+        'id': 'dangote-refinery',
+        'name': 'Dangote Refinery',
+        'status': 'OPEN',
+        'statusColor': context.appColors.halal,
+        'statusBg': context.appColors.halalBg,
+        'sector': 'Oil & Gas',
+        'exchange': 'NGX (Planned)',
+        'valuation': '~\$20B+',
+        'logo': 'assets/logos/DPRP.png',
+        'timeline': 'Q4 2026 - Q1 2027 (Est.)',
+        'capacity': '650,000 barrels per day',
+        'listingLocation': 'Nigerian Exchange (NGX), London (LSE)',
+        'shariahAssessment': 'As a refining business, the core activity (petroleum processing) is permissible (Halal). The H1 2026 audited statements have been analyzed: The company holds ₦5.66B in debt (0.0086% Debt Ratio) and ₦4.26B in cash (0.0065% Cash Ratio), while impure income stands safely at 0.35%. It passes all AAOIFI quantitative financial screening ratios. Status: 100% HALAL.',
+        'description': "The Dangote Petroleum Refinery and Petrochemicals FZE initial public offering is now live. The offering involves 4.1 billion ordinary shares aimed at raising ₦2.15 trillion (\$1.6 billion), representing one of the largest IPOs in African history. Minimum subscription is 10 shares (₦5,250), with subsequent multiples of 10. The offering is officially certified as Shariah-compliant.",
+        'dateStart': 'Sept 14, 2026',
+        'dateEnd': 'Oct 13, 2026',
+        'price': '₦525/share',
+        'sourceUrl': 'https://acrobat.adobe.com/id/urn:aaid:sc:EU:9676fb4f-2d53-4785-a994-5cac81b2c454?viewer%21megaVerb=group-discover',
+        'updateVideos': _dangoteVideos,
+      },
+    ];
 
     return ListView(
       shrinkWrap: true,
@@ -139,7 +167,10 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
       children: [
         _buildHeader(context),
         const SizedBox(height: 24),
-        _buildIPOCard(context, ipoData),
+        for (var i = 0; i < ipoList.length; i++) ...[
+          _buildIPOCard(context, ipoList[i]),
+          if (i < ipoList.length - 1) const SizedBox(height: 16),
+        ],
       ],
     );
   }
@@ -411,6 +442,21 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
                             ),
                           ],
                         ),
+                        if (ipo['offerBadge'] != null) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: context.bg,
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(color: context.appColors.divider),
+                            ),
+                            child: Text(
+                              ipo['offerBadge'].toString(),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: context.textMuted),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Row(
                           children: [
@@ -420,7 +466,14 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
                             const SizedBox(width: 12),
                             Icon(Icons.bar_chart_outlined, size: 12, color: context.textMuted),
                             const SizedBox(width: 4),
-                            Text(ipo['exchange'], style: TextStyle(fontSize: 12, color: context.textMuted)),
+                            Flexible(
+                              child: Text(
+                                ipo['exchange'],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: context.textMuted),
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -522,7 +575,7 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
                             ),
                           ],
                         ),
-                        Text('Initial Public Offering Details', style: TextStyle(fontSize: 12, color: context.textMuted)),
+                        Text((ipo['offerSubtitle'] ?? 'Initial Public Offering Details').toString(), style: TextStyle(fontSize: 12, color: context.textMuted)),
                       ],
                     ),
                   ),
@@ -578,22 +631,33 @@ class _UpdatesIpoTabState extends State<UpdatesIpoTab> {
                   const SizedBox(height: 32),
                   
                   // Details Grid
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: context.bgAlt,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: context.appColors.divider),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildDetailRow(context, 'Capacity', ipo['capacity']),
-                        const Divider(height: 24),
-                        _buildDetailRow(context, 'Listing', ipo['listingLocation']),
-                        const Divider(height: 24),
-                        _buildDetailRow(context, 'Timeline', ipo['timeline']),
-                      ],
-                    ),
+                  Builder(
+                    builder: (context) {
+                      final details = (ipo['detailItems'] as List<dynamic>?)
+                              ?.map((e) => Map<String, String>.from(e as Map))
+                              .toList() ??
+                          [
+                            {'label': 'Capacity', 'value': (ipo['capacity'] ?? '').toString()},
+                            {'label': 'Listing', 'value': (ipo['listingLocation'] ?? '').toString()},
+                            {'label': 'Timeline', 'value': (ipo['timeline'] ?? '').toString()},
+                          ];
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: context.bgAlt,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: context.appColors.divider),
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < details.length; i++) ...[
+                              _buildDetailRow(context, details[i]['label']!, details[i]['value']!),
+                              if (i < details.length - 1) const Divider(height: 24),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   
                   const SizedBox(height: 32),

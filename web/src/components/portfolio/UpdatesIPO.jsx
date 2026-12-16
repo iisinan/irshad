@@ -32,6 +32,29 @@ const DEFAULT_DANGOTE_UPDATE_VIDEOS = [
 
 const INITIAL_IPO_LIST = [
   {
+    id: 'mcnichols-po-rights-2026',
+    name: 'McNichols Consolidated Plc',
+    offerSubtitle: 'Public Offer & Rights Issue Details',
+    offerBadge: 'Public Offer & Rights Issue',
+    status: 'OPEN',
+    statusColor: 'var(--halal)',
+    statusBg: 'var(--halal-bg)',
+    sector: 'Consumer Goods',
+    exchange: 'NGX (Growth Board)',
+    logo: 'https://raw.githubusercontent.com/iisinan/irshad/main/mobile/assets/logos/MCNICHOLS.png',
+    shariahAssessment: 'Core business activity (manufacturing, packaging, and distribution of consumer food products including granulated/icing sugar, custard powder, and chocolate drinks) is permissible (Halal). Based on Q3 2026 financial statements (published October 29, 2026), McNichols holds ₦0 total debt (0.00% Debt Ratio), ₦477.01M cash & equivalents (7.98% Cash Ratio), and ₦48.42M interest/impermissible income on ₦4.85B total revenue (0.9975% Impermissible Income Ratio). It passes all AAOIFI quantitative screens with a 0.9975% dividend purification factor. Status: 100% HALAL.',
+    description: 'McNichols Consolidated Plc has received SEC registration (14 December 2026) and opened a dual equity raise from 15 December 2026 to 25 January 2027: (1) Public Offer of 638,678,118 ordinary shares of 50 kobo each at ₦3.00 per share (SEC Reg: SR/MNCP/2026/000443A), and (2) Rights Issue of 744,528,753 ordinary shares of 50 kobo each at ₦1.50 per share on the basis of 2 new ordinary shares for every 3 existing ordinary shares held as at close of business on Wednesday, 8 July 2026 (SEC Reg: SR/MNCP/2026/000443B).',
+    dateStart: 'December 15, 2026',
+    dateEnd: 'January 25, 2027',
+    price: '₦3.00 (Public Offer) • ₦1.50 (Rights Issue)',
+    detailItems: [
+      { label: 'Public Offer', value: '638,678,118 shares @ ₦3.00 (Reg: SR/MNCP/2026/000443A)' },
+      { label: 'Rights Issue', value: '744,528,753 shares @ ₦1.50 — 2 new for 3 held as at Jul 8, 2026 (Reg: SR/MNCP/2026/000443B)' },
+      { label: 'Listing Location', value: 'Nigerian Exchange (NGX Growth Board — MCNICHOLS)' },
+    ],
+    sourceUrl: null,
+  },
+  {
     id: 'dangote-refinery',
     name: 'Dangote Refinery',
     status: 'OPEN',
@@ -115,6 +138,11 @@ function IPOCard({ ipo, onClick, onWatchVideo }) {
               <span style={{ fontSize: '0.6rem', fontWeight: 800, background: ipo.statusBg, color: ipo.statusColor, padding: '4px 10px', borderRadius: '100px', letterSpacing: '0.5px', boxShadow: '0 2px 8px ' + ipo.statusBg }}>
                 {ipo.status}
               </span>
+              {ipo.offerBadge && (
+                <span style={{ fontSize: '0.6rem', fontWeight: 700, background: 'var(--bg)', color: 'var(--text-muted)', border: '1px solid var(--border)', padding: '4px 10px', borderRadius: '100px', letterSpacing: '0.2px' }}>
+                  {ipo.offerBadge}
+                </span>
+              )}
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Building size={16} style={{opacity: 0.7}} /> {ipo.sector}</span>
@@ -335,13 +363,13 @@ function IPOModal({ ipo, onClose, onWatchVideo }) {
               <img src={ipo.logo} alt={ipo.name} style={{ width: '75%', height: '75%', objectFit: 'contain' }} onError={(e) => e.target.style.display = 'none'} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '2px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '2px', flexWrap: 'wrap' }}>
                 <h3 style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--text-dark)', margin: 0, letterSpacing: '-0.2px' }}>{ipo.name}</h3>
                 <span style={{ fontSize: '0.6rem', fontWeight: 800, background: ipo.statusBg, color: ipo.statusColor, padding: '4px 10px', borderRadius: '100px', letterSpacing: '0.5px', boxShadow: '0 2px 8px ' + ipo.statusBg }}>
                   {ipo.status}
                 </span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Initial Public Offering Details</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ipo.offerSubtitle || 'Initial Public Offering Details'}</div>
             </div>
           </div>
           <button 
@@ -477,18 +505,16 @@ function IPOModal({ ipo, onClose, onWatchVideo }) {
 
           {/* Additional Details */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '32px' }}>
-            <div style={{ padding: '16px', background: 'var(--bg)', borderRadius: '16px', border: '1px solid var(--border)' }}>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Target Valuation</div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-dark)' }}>{ipo.valuation}</div>
-            </div>
-            <div style={{ padding: '16px', background: 'var(--bg)', borderRadius: '16px', border: '1px solid var(--border)' }}>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Capacity</div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-dark)' }}>{ipo.capacity}</div>
-            </div>
-            <div style={{ padding: '16px', background: 'var(--bg)', borderRadius: '16px', border: '1px solid var(--border)' }}>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Listing Location</div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-dark)' }}>{ipo.listingLocation}</div>
-            </div>
+            {(Array.isArray(ipo.detailItems) ? ipo.detailItems : [
+              { label: 'Target Valuation', value: ipo.valuation },
+              { label: 'Capacity', value: ipo.capacity },
+              { label: 'Listing Location', value: ipo.listingLocation },
+            ]).map((item) => (
+              <div key={item.label} style={{ padding: '16px', background: 'var(--bg)', borderRadius: '16px', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{item.label}</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-dark)', lineHeight: 1.4 }}>{item.value}</div>
+              </div>
+            ))}
           </div>
 
           <div style={{ display: 'flex', gap: '20px', background: 'linear-gradient(135deg, var(--halal-bg) 0%, rgba(255,255,255,0) 100%)', padding: '24px', borderRadius: '20px', color: 'var(--text-dark)', border: '1px solid var(--halal-border)' }}>
