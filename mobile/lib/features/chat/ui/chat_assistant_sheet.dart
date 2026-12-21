@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:irshad_mobile/core/theme/app_theme.dart';
 import 'package:irshad_mobile/core/widgets/upgrade_paywall_bottom_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../stocks/ui/stock_detail_screen.dart';
 import '../services/chat_service.dart';
 
@@ -10,6 +14,9 @@ class ChatAssistantSheet extends StatefulWidget {
   const ChatAssistantSheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    if (!kIsWeb && Platform.isIOS) {
+      return Future.value();
+    }
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -204,9 +211,120 @@ class _ChatAssistantSheetState extends State<ChatAssistantSheet> {
     });
   }
 
+  static const String _aiConsentPrefKey = 'ai_consent_accepted_v1';
+
+  Future<bool> _ensureAiConsent() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_aiConsentPrefKey) == true) {
+      return true;
+    }
+    if (!mounted) return false;
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.privacy_tip_outlined, color: ctx.primary, size: 22),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'AI Assistant Data Sharing',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Before using the Irshad AI Assistant, please confirm you allow Irshad to share the following data with third-party AI providers:',
+                style: TextStyle(fontSize: 13, color: ctx.textMuted, height: 1.45),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '• What is sent: Your chat messages, recent conversation history, and minimal account/portfolio context needed to answer your question (such as subscription tier, relevant stock symbols, and holdings summary when asked).',
+                style: TextStyle(fontSize: 12.5, color: ctx.textDark, height: 1.45),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• Who receives it: Google LLC (Gemini API) as the primary AI provider, and Groq Inc. as the fallback provider if Gemini is temporarily unavailable.',
+                style: TextStyle(fontSize: 12.5, color: ctx.textDark, height: 1.45),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• How it is used: Solely to generate Shariah compliance, ratio, purification, and Zakat answers. Data is transmitted over TLS and never sold or used for advertising.',
+                style: TextStyle(fontSize: 12.5, color: ctx.textDark, height: 1.45),
+              ),
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: () => launchUrl(
+                  Uri.parse('https://iirshad.com/privacy'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Text(
+                  'Read our Privacy Policy',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: ctx.primary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Decline', style: TextStyle(color: ctx.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: ctx.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+            ),
+            child: const Text('Allow & Continue'),
+          ),
+        ],
+      ),
+    );
+
+    if (accepted == true) {
+      await prefs.setBool(_aiConsentPrefKey, true);
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _sendMessage([String? customText]) async {
     final text = (customText ?? _inputController.text).trim();
     if (text.isEmpty || _isSending) return;
+
+    // Only prompt for AI consent when not already escalated to human admin support
+    final convStatus = _activeConversation?['status']?.toString();
+    if (convStatus != 'human_active' && convStatus != 'waiting_admin') {
+      final hasConsent = await _ensureAiConsent();
+      if (!hasConsent) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('AI consent declined. No message was sent to third-party AI services.'),
+            ),
+          );
+        }
+        return;
+      }
+    }
 
     if (customText == null) {
       _inputController.clear();

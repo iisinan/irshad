@@ -1,7 +1,10 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api/api_service.dart';
+import '../../../core/widgets/apple_subscription_sheet.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -216,6 +219,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             const SizedBox(height: 32),
             
+            // iOS-only Subscription Management (Android Play Store status quo untouched)
+            if (!kIsWeb && Platform.isIOS) ...[
+              _buildSectionLabel('MEMBERSHIP'),
+              const SizedBox(height: 8),
+              _buildGroupedCard([
+                _buildActionTile(
+                  icon: Icons.workspace_premium_outlined,
+                  title: 'Irshad Membership & Plans',
+                  subtitle: 'Rawdha & Noor subscriptions',
+                  onTap: () => AppleSubscriptionSheet.show(context),
+                ),
+              ]),
+              const SizedBox(height: 32),
+            ],
+
             // Support Group
             _buildSectionLabel('SUPPORT & LEGAL'),
             const SizedBox(height: 8),
@@ -230,6 +248,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Privacy Policy',
                 onTap: () => _launchUrl('https://iirshad.com/privacy'),
               ),
+              if (!kIsWeb && Platform.isIOS)
+                _buildActionTile(
+                  icon: Icons.description_outlined,
+                  title: 'Terms of Use (EULA)',
+                  onTap: () => _launchUrl('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'),
+                ),
               _buildActionTile(
                 icon: Icons.info_outline_rounded,
                 title: 'About IRSHAD',

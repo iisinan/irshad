@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../api/api_service.dart';
+import 'apple_subscription_sheet.dart';
 
 class UpgradePaywallBottomSheet extends StatefulWidget {
   final String message;
@@ -101,6 +104,15 @@ class _UpgradePaywallBottomSheetState extends State<UpgradePaywallBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final displayMessage = _neutralizeMessage(widget.message);
+
+    // On iOS, present the native App Store Connect / StoreKit 2 paywall (Guideline 3.1.1 & 3.1.3(b)).
+    // On Android, keep the existing behavior unchanged (no Play Billing added).
+    if (!kIsWeb && Platform.isIOS) {
+      return AppleSubscriptionSheet(
+        contextMessage: displayMessage,
+        requiredTier: widget.requiredTier,
+      );
+    }
 
     return Container(
       decoration: const BoxDecoration(

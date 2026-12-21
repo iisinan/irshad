@@ -351,4 +351,57 @@ class SubscriptionController extends Controller
 
         return response()->json(['dispatched' => $sent]);
     }
+
+    /**
+     * Verify an Apple StoreKit 2 signed transaction JWS and activate/sync the user's subscription.
+     */
+    public function verifyApplePurchase(Request $request, \App\Services\AppleStoreService $apple)
+    {
+        $validated = $request->validate([
+            'signed_transaction' => 'required|string',
+        ]);
+
+        $tx = $apple->verifyJws($validated['signed_transaction']);
+        if (!$tx) {
+            return response()->json([
+                'verified' => false,
+                'error'    => 'Unable to verify App Store transaction signature.',
+            ], 422);
+        }
+
+        try {
+            $sub = $apple->activateFromTransaction($request->user(), $tx);
+        } catch (\InvalidArgumentException $e) {
+            Log::warning('Apple purchase verification rejected', ['error' => $e->getMessage()]);
+            return response()->json([
+                'verified' => false,
+                'error'    => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'verified'                => true,
+            'status'                  => $sub->status,
+            'has_active_subscription' => $sub->plan && $sub->plan->slug !== 'free',
+            'plan'                    => $sub->plan?->name,
+            'slug'                    => $sub->plan?->slug,
+            'billing_cycle'           => $sub->billing_cycle,
+            'renews_at'               => $sub->renews_at?->toDateString(),
+            'gateway'                 => 'apple',
+        ]);
+    }
+
+    /**
+     * App Store Server Notifications V2 webhook handler.
+     */
+    public function appleWebhook(Request $request, \App\Services\AppleStoreService $apple)
+    {
+        $signedPayload = (string) $request->input('signedPayload', '');
+        if ($signedPayload === '') {
+            return response()->json(['status' => 'missing signedPayload'], 400);
+        }
+
+        $result = $apple->handleNotification($signedPayload);
+        return response()->json(['status' => $result['message']], $result['status']);
+    }
 }

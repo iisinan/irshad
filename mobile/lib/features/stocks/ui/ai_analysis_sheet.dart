@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import '../data/stock_repository.dart';
@@ -9,6 +11,7 @@ class AiAnalysisSheet extends StatefulWidget {
   const AiAnalysisSheet({super.key, required this.symbol});
 
   static void show(BuildContext context, String symbol) {
+    if (!kIsWeb && Platform.isIOS) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

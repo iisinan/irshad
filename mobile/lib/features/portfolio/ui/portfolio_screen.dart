@@ -1,5 +1,7 @@
 
 
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/api/api_service.dart';
@@ -79,21 +81,22 @@ class _PortfolioScreenState extends State<PortfolioScreen> with WidgetsBindingOb
           title: Text('Portfolio', style: TextStyle(fontWeight: FontWeight.w900, color: context.textDark, letterSpacing: -0.5)),
           backgroundColor: context.bg,
           actions: [
-            IconButton(
-              tooltip: 'Ask Irshad AI',
-              icon: Icon(Icons.auto_awesome_rounded, color: context.primary),
-              onPressed: () {
-                if (GuestGate.isGuest(context)) {
-                  GuestGate.showAuthPrompt(
-                    context,
-                    title: 'Create a Free Account',
-                    message: 'Create a free account or sign in to chat with Irshad AI.',
-                  );
-                  return;
-                }
-                ChatAssistantSheet.show(context);
-              },
-            ),
+            if (kIsWeb || !Platform.isIOS)
+              IconButton(
+                tooltip: 'Ask Irshad AI',
+                icon: Icon(Icons.auto_awesome_rounded, color: context.primary),
+                onPressed: () {
+                  if (GuestGate.isGuest(context)) {
+                    GuestGate.showAuthPrompt(
+                      context,
+                      title: 'Create a Free Account',
+                      message: 'Create a free account or sign in to chat with Irshad AI.',
+                    );
+                    return;
+                  }
+                  ChatAssistantSheet.show(context);
+                },
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 8.0),
               child: IconButton(

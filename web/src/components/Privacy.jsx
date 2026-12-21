@@ -18,7 +18,7 @@ const PrivacyPage = () => {
               Privacy Policy
             </h1>
             <p style={{ fontSize: '0.94rem', color: 'var(--text-muted)', maxWidth: '580px', margin: '0 auto', lineHeight: 1.7 }}>
-              Last updated: August 2026. Your financial privacy, portfolio confidentiality, and trust are fundamental to Irshad.
+              Last updated: December 2026. Your financial privacy, portfolio confidentiality, and trust are fundamental to Irshad.
             </p>
           </div>
 
@@ -128,10 +128,30 @@ const PrivacyPage = () => {
               </p>
             </div>
 
-            {/* 5. Your Privacy Rights & Account Deletion */}
+            {/* 5. Third-Party AI Processing ("Ask Irshad" Assistant) */}
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-dark)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--primary)', background: 'var(--primary-50)', padding: '4px 10px', borderRadius: '8px', fontWeight: 900 }}>5</span>
+                Third-Party AI Services &amp; Data Sharing
+              </h2>
+              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.75, marginBottom: '12px' }}>
+                When you choose to use the optional <strong>Irshad Assistant</strong> chat feature, we ask for your explicit permission before sending any message to our third-party AI service providers:
+              </p>
+              <ul style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.75, paddingLeft: '24px', margin: '0 0 12px 0' }}>
+                <li><strong>AI Providers:</strong> <strong>Google LLC (Gemini API)</strong> as our primary AI provider, and <strong>Groq Inc.</strong> as our fallback AI provider when Google Gemini is temporarily unavailable.</li>
+                <li><strong>Data Shared:</strong> Only the messages you submit in the chat, relevant conversation history, and minimal account/portfolio context needed to answer your question (such as your subscription tier, relevant screened stock symbols, and holdings summary when you ask about your portfolio).</li>
+                <li><strong>How It Is Used:</strong> Solely to generate real-time Shariah compliance, financial ratio, dividend purification, and Zakat guidance in response to your query. It is never sold or used for third-party advertising.</li>
+                <li><strong>Protection &amp; Safeguards:</strong> Both Google Gemini and Groq operate under commercial API terms and data protection standards that provide equal or stronger protection than described in this Privacy Policy, including encryption in transit (TLS) and prohibiting use of your private API prompts for advertising.</li>
+              </ul>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.7, margin: 0 }}>
+                If you decline AI consent, no chat data is sent to Google Gemini or Groq; you may continue using all other Irshad features or reach our human support team directly.
+              </p>
+            </div>
+
+            {/* 6. Your Privacy Rights & Account Deletion */}
+            <div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-dark)', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--primary)', background: 'var(--primary-50)', padding: '4px 10px', borderRadius: '8px', fontWeight: 900 }}>6</span>
                 Your Privacy Rights & Account Deletion
               </h2>
               <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.75, marginBottom: '12px' }}>

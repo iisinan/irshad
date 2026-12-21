@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -72,28 +74,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     Row(
                       children: [
-                        GestureDetector(
-                          onTap: () {
-                            if (GuestGate.isGuest(context)) {
-                              GuestGate.showAuthPrompt(
-                                context,
-                                title: 'Create a Free Account',
-                                message: 'Create a free account or sign in to chat with Irshad AI.',
-                              );
-                              return;
-                            }
-                            ChatAssistantSheet.show(context);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: context.primary.withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
+                        if (kIsWeb || !Platform.isIOS) ...[
+                          GestureDetector(
+                            onTap: () {
+                              if (GuestGate.isGuest(context)) {
+                                GuestGate.showAuthPrompt(
+                                  context,
+                                  title: 'Create a Free Account',
+                                  message: 'Create a free account or sign in to chat with Irshad AI.',
+                                );
+                                return;
+                              }
+                              ChatAssistantSheet.show(context);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: context.primary.withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.auto_awesome_rounded, color: context.primary, size: 22),
                             ),
-                            child: Icon(Icons.auto_awesome_rounded, color: context.primary, size: 22),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         GestureDetector(
                           onTap: () async {
                             if (GuestGate.isGuest(context)) {
