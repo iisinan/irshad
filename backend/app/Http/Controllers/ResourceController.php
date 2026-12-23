@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Resource;
+use App\Models\User;
 use App\Services\AdminEmailService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -122,7 +123,7 @@ class ResourceController extends Controller
 
         $emailQueued = false;
         if ($request->boolean('send_email') && $request->user()) {
-            $admin = $request->user();
+            $adminId = $request->user()->id;
             $group = $request->input('email_group') ?: 'all';
             $subject = trim((string) $request->input('email_subject')) ?: "New Video on Irshad: {$resource->title}";
             $scholarLine = $resource->scholar ? " by {$resource->scholar}" : '';
@@ -130,25 +131,46 @@ class ResourceController extends Controller
                 ?: "Assalamu Alaikum,\n\nA new video resource \"{$resource->title}\"{$scholarLine} has just been published in the Irshad Resources library.\n\nWatch it now on Irshad.";
             $frontendUrl = rtrim((string) config('app.frontend_url', 'https://iirshad.com'), '/');
             $ctaUrl = "{$frontendUrl}/resources";
+            $resourceId = $resource->id;
 
-            dispatch(function () use ($admin, $group, $subject, $body, $ctaUrl, $resource) {
+            dispatch(function () use ($adminId, $group, $subject, $body, $ctaUrl, $resourceId) {
                 try {
-                    app(AdminEmailService::class)->sendCampaign(
+                    $admin = User::find($adminId);
+                    if (! $admin) {
+                        Log::warning('Resource upload email broadcast skipped: admin user not found', [
+                            'resource_id' => $resourceId,
+                            'admin_id' => $adminId,
+                        ]);
+
+                        return;
+                    }
+
+                    $campaign = app(AdminEmailService::class)->dispatchBroadcast(
                         $admin,
                         $group,
                         $subject,
                         $body,
+                        [],
                         'Watch Video',
                         $ctaUrl,
                         true
                     );
+
+                    Log::info('Resource upload email broadcast completed', [
+                        'resource_id' => $resourceId,
+                        'campaign_id' => $campaign->id,
+                        'sent' => $campaign->sent_count,
+                        'skipped' => $campaign->skipped_count,
+                        'failed' => $campaign->failed_count,
+                        'status' => $campaign->status,
+                    ]);
                 } catch (\Throwable $e) {
                     Log::error('Resource upload email broadcast failed', [
-                        'resource_id' => $resource->id,
+                        'resource_id' => $resourceId,
                         'error' => $e->getMessage(),
                     ]);
                 }
-            })->afterResponse();
+            });
 
             $emailQueued = true;
         }
