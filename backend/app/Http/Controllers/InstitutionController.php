@@ -359,6 +359,13 @@ class InstitutionController extends Controller
                     ], 200);
                 }
 
+                if (! empty($parsed['unsupported_format'])) {
+                    return $this->error(
+                        $parsed['message'] ?? 'This file format cannot be read directly. Please export as .xlsx, .csv, or .pdf.',
+                        422
+                    );
+                }
+
                 $detectedFormat = $parsed['detected_format'] ?? $detectedFormat;
                 $detectedFormatLabel = $parsed['detected_format_label'] ?? $detectedFormatLabel;
                 $extractionMethod = $parsed['extraction_method'] ?? $extractionMethod;

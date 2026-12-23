@@ -245,6 +245,15 @@ class StatementParserService
                     break;
 
                 case 'ole_office':
+                    return [
+                        'unsupported_format' => true,
+                        'detected_format' => $format,
+                        'detected_format_label' => $formatLabel,
+                        'broker' => 'Legacy Office Document',
+                        'holdings' => [],
+                        'message' => 'Legacy binary .xls / .doc files are not supported directly. Please save or export your statement as .xlsx, .csv, or .pdf and upload again.',
+                    ];
+
                 case 'text':
                 default:
                     $rawText = @file_get_contents($filePath) ?: '';
@@ -1190,6 +1199,10 @@ class StatementParserService
             if ($extractedText !== '') {
                 return $this->parseTextWithGemini(mb_substr($extractedText, 0, 80000));
             }
+        }
+
+        if (in_array($mimeType, ['application/vnd.ms-excel', 'application/msword', 'application/octet-stream'], true)) {
+            return ['holdings' => [], 'broker' => 'Unsupported Binary Document'];
         }
 
         return $this->parseWithGemini($filePath, $mimeType);
