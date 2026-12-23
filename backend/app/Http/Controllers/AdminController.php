@@ -171,7 +171,9 @@ class AdminController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
+        $previousRole = $user->role;
         $data = $request->only(['name', 'email', 'role', 'institution_name', 'institution_type', 'plan']);
+        $approvedInstitutionNow = ($data['role'] ?? null) === 'institution' && $previousRole !== 'institution';
         if (($data['role'] ?? null) === 'institution') {
             $prefs = is_array($user->preferences) ? $user->preferences : [];
             $prefs['institution_request_pending'] = false;
@@ -180,6 +182,24 @@ class AdminController extends Controller
         }
 
         $user->update($data);
+
+        if ($approvedInstitutionNow && ! empty($user->email)) {
+            try {
+                $portalUrl = rtrim((string) config('app.frontend_url', 'https://iirshad.com'), '/') . '/institution';
+                $firm = $user->institution_name ?: $user->name;
+                Mail::raw(
+                    "Assalamu Alaikum {$user->name},\n\n"
+                    . "Your Irshad Institutional Portal account for {$firm} has been approved.\n\n"
+                    . "Sign in anytime to screen portfolios, generate AAOIFI factsheets, and manage B2B API keys:\n{$portalUrl}\n\n"
+                    . "Thank you,\nThe Irshad Team",
+                    function ($message) use ($user, $firm) {
+                        $message->to($user->email)->subject("Your Irshad Institutional Account is Approved — {$firm}");
+                    }
+                );
+            } catch (\Throwable $e) {
+                Log::warning("Failed to send institution approval email to user #{$user->id}: {$e->getMessage()}");
+            }
+        }
 
         return $this->success($user, 'User updated successfully');
     }

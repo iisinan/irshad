@@ -51,6 +51,10 @@ class AuthController extends Controller
         event(new Registered($user));
         $this->sendWelcomeEmail($user);
 
+        if ($isInstitution) {
+            $this->notifyAdminsOfInstitutionRequest($user);
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
         $user = $this->hydrateUserForClient($user);
 
@@ -62,6 +66,58 @@ class AuthController extends Controller
         ], $isInstitution
             ? 'Account created. Institutional portal access is pending admin approval.'
             : 'User registered successfully', 201);
+    }
+
+    protected function notifyAdminsOfInstitutionRequest(User $user): void
+    {
+        try {
+            $adminEmails = User::where('role', 'admin')
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter()
+                ->unique()
+                ->values();
+
+            if ($adminEmails->isEmpty()) {
+                $adminEmails = collect(['iirshad2026@gmail.com']);
+            }
+
+            $frontendUrl = rtrim((string) config('app.frontend_url', 'https://iirshad.com'), '/');
+            $reviewUrl = "{$frontendUrl}/admin/users";
+            $firm = $user->institution_name ?: 'Unnamed Institution';
+            $category = $user->institution_type ?: 'Institutional Partner';
+
+            $body = "New Institutional Account Request on Irshad\n\n"
+                . "Firm Name: {$firm}\n"
+                . "Category: {$category}\n"
+                . "Contact Name: {$user->name}\n"
+                . "Email: {$user->email}\n\n"
+                . "Review and click 'Approve Institution' in Admin Users:\n{$reviewUrl}\n";
+
+            foreach ($adminEmails as $adminEmail) {
+                Mail::raw($body, function ($message) use ($adminEmail, $firm) {
+                    $message->to($adminEmail)->subject("Action Required: Approve Institution Request — {$firm}");
+                });
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('user_notifications')) {
+                User::where('role', 'admin')->pluck('id')->each(function ($adminId) use ($firm, $user) {
+                    \App\Models\UserNotification::notify(
+                        $adminId,
+                        'New Institution Approval Request',
+                        "{$firm} ({$user->email}) requested institutional portal access.",
+                        [
+                            'icon' => '🏛️',
+                            'category' => 'system',
+                            'action_url' => '/admin/users',
+                            'action_label' => 'Review & Approve',
+                        ]
+                    );
+                });
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Failed to notify admins of institution request for user #{$user->id}: {$e->getMessage()}");
+        }
     }
 
     /**
