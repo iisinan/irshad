@@ -7,12 +7,16 @@ use App\Models\Financial;
 use App\Models\Product;
 use App\Models\StockStatus;
 use App\Models\Dividend;
+use App\Models\User;
 use App\Observers\CompanyObserver;
 use App\Observers\FinancialObserver;
 use App\Observers\ProductObserver;
 use App\Observers\StockStatusObserver;
 use App\Observers\DividendObserver;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -53,5 +57,39 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands(
             ! $this->app->environment('testing') && ($this->app->isProduction() || $isRemoteDb)
         );
+
+        Event::listen(MessageSending::class, function (MessageSending $event) {
+            try {
+                $toAddresses = collect($event->message->getTo())
+                    ->map(fn ($addr) => strtolower(trim((string) $addr->getAddress())))
+                    ->filter()
+                    ->values();
+
+                if ($toAddresses->isEmpty()) {
+                    return true;
+                }
+
+                $suppressedCount = User::whereIn(DB::raw('LOWER(email)'), $toAddresses->all())
+                    ->get(['id', 'email', 'preferences'])
+                    ->filter(function (User $u) {
+                        $prefs = is_array($u->preferences) ? $u->preferences : [];
+
+                        return ! empty($prefs['email_unsubscribed']) || ! empty($prefs['email_bounced']);
+                    })
+                    ->count();
+
+                if ($suppressedCount === $toAddresses->count()) {
+                    Log::info('Suppressed outgoing email for unsubscribed/bounced recipient(s)', [
+                        'emails' => $toAddresses->all(),
+                    ]);
+
+                    return false;
+                }
+            } catch (\Throwable) {
+                // Never block unrelated mail delivery if lookup fails
+            }
+
+            return true;
+        });
     }
 }
