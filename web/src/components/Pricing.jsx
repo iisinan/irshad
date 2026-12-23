@@ -68,6 +68,7 @@ const Pricing = ({ isModal = false, onClose }) => {
   const hasPaid = user?.has_paid_subscription ?? false;
   const currentBillingCycle = user?.active_subscription?.billing_cycle ?? null;
   const isRoleUnlimited = user?.role === 'admin' || user?.role === 'institution';
+  const isPlanLocked = Boolean(user?.preferences?.plan_locked);
 
   const prices = useMemo(() => {
     const map = {
@@ -99,6 +100,7 @@ const Pricing = ({ isModal = false, onClose }) => {
   const getCtaLabel = (slug) => {
     if (loading) return 'Processing...';
     if (isRoleUnlimited) return 'Included in your account';
+    if (isPlanLocked && (slug === 'pro' || slug === 'max')) return 'Restricted to Miftah';
     if (slug === 'free') {
       return hasPaid ? 'Downgrade to Free' : 'Get started';
     }
@@ -113,6 +115,10 @@ const Pricing = ({ isModal = false, onClose }) => {
     if (isRoleUnlimited) {
       if (onClose) onClose();
       navigate(user?.role === 'institution' ? '/institution' : '/portfolio');
+      return;
+    }
+    if (isPlanLocked && planSlug !== 'free') {
+      setError('Your account is restricted to the Miftah (Free) plan and cannot be upgraded.');
       return;
     }
     if (planSlug === 'free') {
@@ -288,7 +294,7 @@ const Pricing = ({ isModal = false, onClose }) => {
 
               {isExactCurrentPlan('pro')
                 ? <div className="pricing-current-pill pricing-current-pill--pro">✓ Your current plan</div>
-                : <button type="button" onClick={() => handleSubscribe('pro')} disabled={loading} className="hover-lift pricing-cta-btn pricing-cta-btn--pro">{getCtaLabel('pro')}</button>
+                : <button type="button" onClick={() => handleSubscribe('pro')} disabled={loading || isPlanLocked} style={isPlanLocked ? { opacity: 0.6, cursor: 'not-allowed' } : undefined} className="hover-lift pricing-cta-btn pricing-cta-btn--pro">{getCtaLabel('pro')}</button>
               }
 
               <div style={{ flex: 1 }}>
@@ -354,7 +360,7 @@ const Pricing = ({ isModal = false, onClose }) => {
                       : '✓ Your current plan'}
                   </div>
                 )
-                : <button type="button" onClick={() => handleSubscribe('max')} disabled={loading} className="hover-lift pricing-cta-btn pricing-cta-btn--max">{getCtaLabel('max')}</button>
+                : <button type="button" onClick={() => handleSubscribe('max')} disabled={loading || isPlanLocked} style={isPlanLocked ? { opacity: 0.6, cursor: 'not-allowed' } : undefined} className="hover-lift pricing-cta-btn pricing-cta-btn--max">{getCtaLabel('max')}</button>
               }
 
               <div style={{ flex: 1 }}>

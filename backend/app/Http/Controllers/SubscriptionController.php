@@ -50,6 +50,12 @@ class SubscriptionController extends Controller
             ]);
         }
 
+        if ($user->isPlanLocked()) {
+            return response()->json([
+                'error' => 'Your account is restricted to the Miftah (Free) plan and cannot be upgraded.',
+            ], 403);
+        }
+
         if (!$this->squad->isConfigured()) {
             return response()->json(['error' => 'Payment gateway is not configured yet.'], 503);
         }
@@ -246,6 +252,7 @@ class SubscriptionController extends Controller
             'renews_at'               => $sub?->renews_at?->toDateString(),
             'ends_at'                 => $sub?->ends_at?->toDateString(),
             'auto_renew'              => (bool) ($sub?->auto_renew ?? false),
+            'plan_locked'             => $user->isPlanLocked(),
         ]);
     }
 
@@ -326,6 +333,12 @@ class SubscriptionController extends Controller
     {
         $user = $request->user();
 
+        if ($user->isPlanLocked()) {
+            return response()->json([
+                'error' => 'Your account is restricted to the Miftah (Free) plan and cannot be upgraded.',
+            ], 403);
+        }
+
         Mail::raw(
             "Hello {$user->name},\n\nClick the link below to upgrade your Irshad account to Rawdha or Noor and unlock unlimited features!\n\n" . rtrim((string) config('app.frontend_url'), '/') . "/pricing\n\nThanks,\nThe Irshad Team",
             function ($message) use ($user) {
@@ -338,6 +351,10 @@ class SubscriptionController extends Controller
 
     public function recordThresholdHit(Request $request)
     {
+        if ($request->user()->isPlanLocked()) {
+            return response()->json(['dispatched' => false]);
+        }
+
         $validated = $request->validate([
             'feature'       => 'nullable|string|max:80',
             'required_tier' => 'nullable|in:pro,max',
@@ -357,6 +374,13 @@ class SubscriptionController extends Controller
      */
     public function verifyApplePurchase(Request $request, \App\Services\AppleStoreService $apple)
     {
+        if ($request->user()->isPlanLocked()) {
+            return response()->json([
+                'verified' => false,
+                'error'    => 'Your account is restricted to the Miftah (Free) plan and cannot be upgraded.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'signed_transaction' => 'required|string',
         ]);

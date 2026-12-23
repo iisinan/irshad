@@ -172,8 +172,19 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(UserUsage::class);
     }
 
+    public function isPlanLocked(): bool
+    {
+        $prefs = is_array($this->preferences) ? $this->preferences : [];
+
+        return ! empty($prefs['plan_locked']);
+    }
+
     public function getHasPaidSubscriptionAttribute()
     {
+        if ($this->isPlanLocked()) {
+            return false;
+        }
+
         $sub = $this->activeSubscription;
         return (bool) ($sub && $sub->plan && $sub->plan->slug !== 'free');
     }
@@ -197,6 +208,15 @@ class User extends Authenticatable implements MustVerifyEmail
                     'monthly_spotlight' => true,
                 ],
             ]);
+        }
+
+        if ($this->isPlanLocked()) {
+            return Plan::where('slug', 'free')->first()
+                ?? new Plan([
+                    'slug' => 'free',
+                    'name' => 'Miftah',
+                    'features' => Plan::defaultFeaturesForSlug('free'),
+                ]);
         }
 
         $activeSub = $this->activeSubscription;
