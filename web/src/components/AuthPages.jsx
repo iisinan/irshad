@@ -323,7 +323,7 @@ export const RegisterPage = () => {
                 <FormField
                   label="Institution / Firm Name *"
                   name="institutionName"
-                  placeholder="e.g. Lotus Capital / Norrenberger"
+                  placeholder="Enter your firm or institution name"
                   value={institutionName}
                   onChange={e => setInstitutionName(e.target.value)}
                   required
