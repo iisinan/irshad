@@ -285,7 +285,7 @@ class InstitutionPortalTest extends TestCase
         app()->instance('verdict.unlock', false);
     }
 
-    public function test_institution_registration_creates_institution_role(): void
+    public function test_institution_registration_requires_admin_approval(): void
     {
         $res = $this->postJson('/api/v1/register', [
             'name' => 'Amina Bello',
@@ -298,14 +298,22 @@ class InstitutionPortalTest extends TestCase
         ]);
 
         $res->assertStatus(201)
-            ->assertJsonPath('data.user.role', 'institution')
-            ->assertJsonPath('data.user.institution_name', 'Lotus Capital Limited');
+            ->assertJsonPath('data.user.role', 'user')
+            ->assertJsonPath('data.user.institution_name', 'Lotus Capital Limited')
+            ->assertJsonPath('data.institution_pending', true);
 
         $this->assertDatabaseHas('users', [
             'email' => 'amina.lotus.inst@gmail.com',
-            'role' => 'institution',
+            'role' => 'user',
             'institution_name' => 'Lotus Capital Limited',
         ]);
+
+        $pendingUser = User::where('email', 'amina.lotus.inst@gmail.com')->firstOrFail();
+        $this->assertTrue((bool) ($pendingUser->preferences['institution_request_pending'] ?? false));
+
+        $this->actingAs($pendingUser, 'sanctum')
+            ->getJson('/api/v1/institution/portfolios')
+            ->assertStatus(403);
     }
 
     public function test_standard_user_is_forbidden_from_institution_endpoints(): void

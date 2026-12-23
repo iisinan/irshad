@@ -477,11 +477,15 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // ── B2B Broker & Bank API (Authenticated via X-Api-Key / Bearer irsh_live_... or Sanctum) ──
-    Route::middleware(InstitutionApiAuthMiddleware::class)->group(function () {
-        Route::get('/b2b/stocks/compliant-universe', [InstitutionApiController::class, 'compliantUniverse']);
-        Route::get('/b2b/stocks/{symbol}/pre-trade-check', [InstitutionApiController::class, 'preTradeCheck']);
-        Route::post('/b2b/portfolio/screen', [InstitutionApiController::class, 'screenBook']);
-        Route::post('/b2b/portfolio/factsheet-data', [InstitutionApiController::class, 'factsheetData']);
+    Route::middleware('throttle:120,1')->group(function () {
+        Route::get('/b2b/stocks/compliant-universe', [InstitutionApiController::class, 'compliantUniverse'])
+            ->middleware(InstitutionApiAuthMiddleware::class.':universe:read');
+        Route::get('/b2b/stocks/{symbol}/pre-trade-check', [InstitutionApiController::class, 'preTradeCheck'])
+            ->middleware(InstitutionApiAuthMiddleware::class.':pretrade:check');
+        Route::post('/b2b/portfolio/screen', [InstitutionApiController::class, 'screenBook'])
+            ->middleware(InstitutionApiAuthMiddleware::class.':portfolio:screen');
+        Route::post('/b2b/portfolio/factsheet-data', [InstitutionApiController::class, 'factsheetData'])
+            ->middleware(InstitutionApiAuthMiddleware::class.':portfolio:screen');
     });
 });
 

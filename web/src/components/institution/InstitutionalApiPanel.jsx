@@ -4,7 +4,7 @@ import {
   Key, Plus, Copy, Check, Trash2, ShieldCheck, ShieldAlert,
   Terminal, Loader2, AlertTriangle, ArrowRight
 } from 'lucide-react';
-import {
+import api, {
   fetchInstitutionApiKeys,
   createInstitutionApiKey,
   revokeInstitutionApiKey,
@@ -13,12 +13,20 @@ import {
 import { toastError, toastSuccess } from '../../utils/toast';
 import { formatNaira } from './institutionalFixtures';
 
-const API_ORIGIN = 'https://irshad-backend-production.up.railway.app/api/v1';
+const API_ORIGIN = (api?.defaults?.baseURL || 'https://api.iirshad.com/api/v1').replace(/\/$/, '');
+
+const SCOPE_OPTIONS = [
+  { id: 'pretrade:check', label: 'Pre-Trade Check' },
+  { id: 'portfolio:screen', label: 'Portfolio & Factsheet' },
+  { id: 'universe:read', label: 'Compliant Universe' },
+];
 
 export default function InstitutionalApiPanel({ isAuthenticatedInstitution }) {
   const [keys, setKeys] = useState([]);
   const [loadingKeys, setLoadingKeys] = useState(false);
   const [keyName, setKeyName] = useState('');
+  const [selectedScopes, setSelectedScopes] = useState(['pretrade:check', 'portfolio:screen', 'universe:read']);
+  const [expiresInDays, setExpiresInDays] = useState('');
   const [creating, setCreating] = useState(false);
   const [newlyCreatedKey, setNewlyCreatedKey] = useState(null);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -49,13 +57,22 @@ export default function InstitutionalApiPanel({ isAuthenticatedInstitution }) {
       toastError('Enter a name for this API key (e.g. Trading OMS).');
       return;
     }
+    if (selectedScopes.length === 0) {
+      toastError('Select at least one API scope.');
+      return;
+    }
     setCreating(true);
     try {
-      const res = await createInstitutionApiKey({ name: clean });
+      const res = await createInstitutionApiKey({
+        name: clean,
+        scopes: selectedScopes,
+        ...(expiresInDays ? { expires_in_days: Number(expiresInDays) } : {}),
+      });
       if (res?.data?.api_key) {
         setKeys((prev) => [res.data.api_key, ...prev]);
         setNewlyCreatedKey(res.data.plain_text_key);
         setKeyName('');
+        setExpiresInDays('');
         setCopiedKey(false);
         toastSuccess('API key generated.');
       }
@@ -163,7 +180,7 @@ print(guardrail["guardrail_action"], guardrail["aaoifi_ratios"])`,
           </div>
 
           {isAuthenticatedInstitution && (
-            <form onSubmit={handleCreateKey} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <form onSubmit={handleCreateKey} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <input
                 type="text"
                 value={keyName}
@@ -172,9 +189,38 @@ print(guardrail["guardrail_action"], guardrail["aaoifi_ratios"])`,
                 aria-label="API key name"
                 style={{
                   padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-strong)',
-                  background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.8rem', minWidth: 210,
+                  background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.8rem', minWidth: 200,
                 }}
               />
+              <select
+                value={expiresInDays}
+                onChange={(e) => setExpiresInDays(e.target.value)}
+                aria-label="API key expiration"
+                style={{
+                  padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-strong)',
+                  background: 'var(--bg-section)', color: 'var(--text-dark)', fontSize: '0.8rem',
+                }}
+              >
+                <option value="">No expiry</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+                <option value="365">1 year</option>
+              </select>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '0 4px' }}>
+                {SCOPE_OPTIONS.map((sc) => {
+                  const checked = selectedScopes.includes(sc.id);
+                  return (
+                    <label key={sc.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-body)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setSelectedScopes((prev) => checked ? prev.filter((x) => x !== sc.id) : [...prev, sc.id])}
+                      />
+                      {sc.label}
+                    </label>
+                  );
+                })}
+              </div>
               <button
                 type="submit"
                 disabled={creating}
@@ -243,6 +289,7 @@ print(guardrail["guardrail_action"], guardrail["aaoifi_ratios"])`,
                 <tr style={{ borderBottom: '1px solid var(--border-strong)', color: 'var(--text-muted)', fontSize: '0.7rem', textTransform: 'uppercase' }}>
                   <th style={{ padding: '10px 8px', textAlign: 'left' }}>Name</th>
                   <th style={{ padding: '10px 8px', textAlign: 'left' }}>Key Prefix</th>
+                  <th style={{ padding: '10px 8px', textAlign: 'left' }}>Scopes</th>
                   <th style={{ padding: '10px 8px', textAlign: 'left' }}>Last Used</th>
                   <th style={{ padding: '10px 8px', textAlign: 'center' }}>Status</th>
                   <th style={{ padding: '10px 8px', textAlign: 'right' }}>Action</th>
@@ -250,13 +297,16 @@ print(guardrail["guardrail_action"], guardrail["aaoifi_ratios"])`,
               </thead>
               <tbody>
                 {loadingKeys ? (
-                  <tr><td colSpan={5} style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>Loading API keys...</td></tr>
+                  <tr><td colSpan={6} style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>Loading API keys...</td></tr>
                 ) : keys.length === 0 ? (
-                  <tr><td colSpan={5} style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>No API keys created yet. Generate one above to connect your trading desk.</td></tr>
+                  <tr><td colSpan={6} style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>No API keys created yet. Generate one above to connect your trading desk.</td></tr>
                 ) : keys.map((k) => (
                   <tr key={k.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '11px 8px', fontWeight: 700, color: 'var(--text-dark)' }}>{k.name}</td>
                     <td style={{ padding: '11px 8px', fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-body)' }}>{k.key_prefix}</td>
+                    <td style={{ padding: '11px 8px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      {(k.scopes || []).join(', ')}
+                    </td>
                     <td style={{ padding: '11px 8px', color: 'var(--text-muted)', fontSize: '0.76rem' }}>
                       {k.last_used_at ? new Date(k.last_used_at).toLocaleString() : 'Never'}
                     </td>

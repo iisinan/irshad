@@ -318,24 +318,29 @@ export const RegisterPage = () => {
           </div>
 
           {accountType === 'institution' && (
-            <div className="mobile-col" style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '14px', padding: '14px', borderRadius: '12px', background: 'var(--primary-50)', border: '1px solid var(--primary-100)' }}>
-              <FormField
-                label="Institution / Firm Name *"
-                name="institutionName"
-                placeholder="e.g. Lotus Capital / Norrenberger"
-                value={institutionName}
-                onChange={e => setInstitutionName(e.target.value)}
-                required
-              />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-                <label className="auth-label">Institution Category</label>
-                <select name="institutionType" className="auth-input" value={institutionType} onChange={e => setInstitutionType(e.target.value)}>
-                  <option value="Asset / Fund Manager">Asset / Fund Manager</option>
-                  <option value="Stockbroking Firm">Stockbroking Firm</option>
-                  <option value="Non-Interest Bank">Non-Interest Bank</option>
-                  <option value="Commercial Bank">Commercial Bank</option>
-                  <option value="Custodian / Pension Fund">Custodian / Pension Fund</option>
-                </select>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px', borderRadius: '12px', background: 'var(--primary-50)', border: '1px solid var(--primary-100)' }}>
+              <div className="mobile-col" style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '14px' }}>
+                <FormField
+                  label="Institution / Firm Name *"
+                  name="institutionName"
+                  placeholder="e.g. Lotus Capital / Norrenberger"
+                  value={institutionName}
+                  onChange={e => setInstitutionName(e.target.value)}
+                  required
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  <label className="auth-label">Institution Category</label>
+                  <select name="institutionType" className="auth-input" value={institutionType} onChange={e => setInstitutionType(e.target.value)}>
+                    <option value="Asset / Fund Manager">Asset / Fund Manager</option>
+                    <option value="Stockbroking Firm">Stockbroking Firm</option>
+                    <option value="Non-Interest Bank">Non-Interest Bank</option>
+                    <option value="Commercial Bank">Commercial Bank</option>
+                    <option value="Custodian / Pension Fund">Custodian / Pension Fund</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                Institutional portal &amp; B2B API access is activated after admin verification of your firm details.
               </div>
             </div>
           )}

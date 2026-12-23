@@ -33,7 +33,7 @@ class AuthController extends Controller
             'phone_number' => $request->phone_number,
             'password' => Hash::make($request->password),
             'location' => $request->location,
-            'role' => $isInstitution ? 'institution' : 'user',
+            'role' => 'user',
             'institution_name' => $isInstitution ? $request->input('institution_name') : null,
             'institution_type' => $isInstitution ? $request->input('institution_type', 'Asset / Fund Manager') : null,
             'preferences' => [
@@ -41,6 +41,10 @@ class AuthController extends Controller
                 'primary_use_case' => $request->primary_use_case,
                 'investment_experience' => $request->investment_experience,
                 'dob' => $request->dob,
+                ...( $isInstitution ? [
+                    'institution_request_pending' => true,
+                    'institution_requested_at' => now()->toIso8601String(),
+                ] : [] ),
             ],
         ]);
 
@@ -54,7 +58,10 @@ class AuthController extends Controller
             'user' => $user,
             'access_token' => $token,
             'token_type' => 'Bearer',
-        ], 'User registered successfully', 201);
+            'institution_pending' => $isInstitution,
+        ], $isInstitution
+            ? 'Account created. Institutional portal access is pending admin approval.'
+            : 'User registered successfully', 201);
     }
 
     /**

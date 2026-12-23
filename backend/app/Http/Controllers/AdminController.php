@@ -171,7 +171,15 @@ class AdminController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user->update($request->only(['name', 'email', 'role', 'institution_name', 'institution_type', 'plan']));
+        $data = $request->only(['name', 'email', 'role', 'institution_name', 'institution_type', 'plan']);
+        if (($data['role'] ?? null) === 'institution') {
+            $prefs = is_array($user->preferences) ? $user->preferences : [];
+            $prefs['institution_request_pending'] = false;
+            $prefs['institution_approved_at'] = $prefs['institution_approved_at'] ?? now()->toIso8601String();
+            $data['preferences'] = $prefs;
+        }
+
+        $user->update($data);
 
         return $this->success($user, 'User updated successfully');
     }

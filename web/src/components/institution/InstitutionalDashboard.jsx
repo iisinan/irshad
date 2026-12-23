@@ -148,7 +148,7 @@ export default function InstitutionalDashboard({ demoMode = false }) {
       return presets?.mixed_institutional_book || { holdings: [], summary: {}, sector_allocation: [] };
     }
     if (activePresetId === 'norrenberger_fund') {
-      return { holdings: [], summary: {}, sector_allocation: [] };
+      return presets?.norrenberger_fund?.screening_result || { holdings: [], summary: {}, sector_allocation: [] };
     }
     return customScreened || { holdings: [], summary: {}, sector_allocation: [] };
   }, [activePresetId, customScreened, presets, showDemoFeatures]);
@@ -549,10 +549,8 @@ export default function InstitutionalDashboard({ demoMode = false }) {
 
   const allowedFactsheetTemplates = useMemo(() => {
     if (showDemoFeatures) return ['lotus', 'norrenberger', 'custom'];
-    if (tenantKey === 'lotus') return ['lotus', 'custom'];
-    if (tenantKey === 'norrenberger') return ['norrenberger', 'custom'];
     return ['custom'];
-  }, [showDemoFeatures, tenantKey]);
+  }, [showDemoFeatures]);
 
   const institutionLabel = isPrivatePortal
     ? (user?.institution_name || user?.name || 'Institutional Desk')
@@ -565,13 +563,6 @@ export default function InstitutionalDashboard({ demoMode = false }) {
       opts.push({ value: 'preset:balanced_fund', label: 'Halal Balanced Fund (60/40 Model)' });
       opts.push({ value: 'preset:norrenberger_fund', label: 'Norrenberger Islamic Fund (Oct 2026)' });
       opts.push({ value: 'preset:mixed_institutional_book', label: 'Sample Mixed Broker Book' });
-    } else {
-      if (tenantKey === 'lotus' && presets?.lotus_etf) {
-        opts.push({ value: 'preset:lotus_etf', label: 'Lotus Halal Equity ETF (LOTUSHAL15)' });
-      }
-      if (tenantKey === 'norrenberger' && presets?.norrenberger_fund) {
-        opts.push({ value: 'preset:norrenberger_fund', label: 'Norrenberger Islamic Fund' });
-      }
     }
     savedPortfolios.forEach((sp) => {
       opts.push({ value: `saved:${sp.id}`, label: sp.name });

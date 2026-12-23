@@ -15,7 +15,7 @@ class InstitutionApiAuthMiddleware
      * 1) `X-Api-Key: irsh_live_...` or `Authorization: Bearer irsh_live_...`
      * 2) Existing Sanctum institutional/admin session token (for in-portal testing)
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $requiredScope = null): Response
     {
         $apiKeyHeader = $request->header('X-Api-Key');
         $bearer = $request->bearerToken();
@@ -31,6 +31,10 @@ class InstitutionApiAuthMiddleware
 
             if (! in_array($keyRecord->user->role, ['institution', 'admin'], true)) {
                 return response()->json(['message' => 'API key owner lacks institutional privileges.'], 403);
+            }
+
+            if ($requiredScope !== null && ! in_array($requiredScope, $keyRecord->scopes ?? [], true)) {
+                return response()->json(['message' => "API key lacks required '{$requiredScope}' scope."], 403);
             }
 
             $keyRecord->forceFill(['last_used_at' => now()])->saveQuietly();

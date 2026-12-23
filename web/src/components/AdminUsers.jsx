@@ -559,7 +559,31 @@ const AdminUsers = () => {
                       <div>
                         <span style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.88rem', display: 'block' }}>{u.name}</span>
                         {u.institution_name && (
-                          <span style={{ fontSize: '0.73rem', fontWeight: 600, color: '#92400e' }}>{u.institution_name}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
+                            <span style={{ fontSize: '0.73rem', fontWeight: 600, color: '#92400e' }}>{u.institution_name}</span>
+                            {u.preferences?.institution_request_pending && u.role !== 'institution' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await updateAdminUser(u.id, { role: 'institution' });
+                                    toast.success(`Approved institutional access for ${u.institution_name}`);
+                                    loadUsers();
+                                  } catch (err) {
+                                    toast.error(formatApiError(err, 'Failed to approve institution'));
+                                  }
+                                }}
+                                style={{
+                                  padding: '2px 8px', borderRadius: '999px', fontSize: '0.66rem', fontWeight: 800,
+                                  background: 'rgba(217, 119, 6, 0.14)', color: '#B45309',
+                                  border: '1px solid rgba(217, 119, 6, 0.35)', cursor: 'pointer',
+                                }}
+                                title="Click to approve institutional role"
+                              >
+                                Approve Institution
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
